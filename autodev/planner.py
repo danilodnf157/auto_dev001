@@ -24,7 +24,7 @@ TASK_SCHEMA = """Cada tarefa é um objeto:
 
 RULES = """Regras (quem executa é um modelo FRACO; seja concreto e pequeno):
 - BUILD: no máximo 3 arquivos e ~150 linhas novas. Maior que isso, divida.
-- Entregue algo VERIFICÁVEL rodando código. Nada de "melhorar/refatorar/polir" sem valor medível.
+- Entregue algo VERIFICÁVEL rodando código. Nada de "melhorar/refatorar/polir" sem valor medível; a EXCEÇÃO é defeito de interface medido (relatório QUALIDADE DE INTERFACE: controle cru, transborda no celular, texto quebrado, contraste): corrigi-lo é tarefa válida, citando o achado.
 - spec com valores esperados escritos à mão, nunca "funciona corretamente".
 - contract é a única ponte entre quem escreve o teste e quem implementa: tem de ser exato.
 - Ordene por dependência. Prefira primeiro um fluxo ponta a ponta mínimo e USÁVEL, depois aprofundar.
@@ -36,6 +36,7 @@ POLICY = """Política para pedidos grandes (o sistema confere por código; descu
 - A PRIMEIRA entrega de um produto web é um fluxo completo e USÁVEL (home real do produto, com a ação principal funcionando de ponta a ponta); só depois amplie.
 - NUNCA crie página/painel que exiba o estado do próprio AutoDev, 'progresso da engine', testes, commits ou pipeline dentro do produto. A home é o produto.
 - Integração externa (chave de API, provedor de IA) exige TELA de configuração + botão 'Testar conexão' + erro REAL visível (a mensagem do provedor), nunca falha silenciosa.
+- INTERFACE: todo produto web usa a base `autodev-ui.css` (já instalada por código) e é medido num navegador real em 390/768/1280 px: botão e campo nunca crus, sem rolagem horizontal, alvos de 40 px, estados carregando/vazio/erro, contraste. Tarefa que cria ou muda tela diz no `goal` qual classe `ui-*` usar e como fica o estado vazio e o de erro.
 - Pedido com modo manual E modo por IA/linguagem natural = requisitos e tarefas SEPARADOS; o manual funciona sem IA e sem chave."""
 
 

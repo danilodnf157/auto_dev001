@@ -25,7 +25,7 @@ http.createServer(async (req, res) => {
   if (await feedback(req, res)) return;
   const f = "public" + (req.url === "/" ? "/index.html" : req.url.split("?")[0].replace(/^\\/public/, ""));
   if (!fs.existsSync(f)) { res.writeHead(404); return res.end("nao"); }
-  res.writeHead(200, { "content-type": f.endsWith(".js") ? "text/javascript" : "text/html" }); res.end(fs.readFileSync(f));
+  res.writeHead(200, { "content-type": f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : "text/html" }); res.end(fs.readFileSync(f));
 }).listen(process.env.PORT || 3000);
 '''
 PAGE_OK = '<html><body>oi<script src="/autodev-feedback.js" data-autodev-feedback></script></body></html>'
@@ -60,6 +60,7 @@ class ContractTest(unittest.TestCase):
         p = make_product(Path(self.tmp.name), PAGE_OK)
         self.assertNotIn("feedback", invariants.violations(p))              # a regra de erros visíveis tem testes próprios (test_probe)
         invariants.install_errors(p)
+        invariants.install_ui(p)                                            # a base de interface também é regra imutável (test_uiquality)
         self.assertEqual(invariants.violations(p), {}, invariants.violations(p))
 
     def test_pagina_sem_botao_viola_a_regra(self):
@@ -80,6 +81,7 @@ class ContractTest(unittest.TestCase):
         (p.dir / invariants.feedback_paths(p)["contract"]).unlink()
         s = Store(p.state_dir, p.name)
         invariants.install_errors(p)                                        # isola a regra de feedback
+        invariants.install_ui(p)
         a = invariants.ensure(p, s)
         b = invariants.ensure(p, s)
         self.assertEqual(len(a), 1); self.assertEqual(b, [])

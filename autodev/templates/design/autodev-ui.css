@@ -1,0 +1,60 @@
+/* autodev-ui.css — base de interface do AutoDev (instalada por código em todo produto web; NÃO edite: é restaurada).
+   Duas camadas:
+   1) elementos crus (button, input, select, textarea) ganham um visual decente com especificidade ZERO (:where): o CSS do produto sempre vence;
+   2) classes opcionais .ui-* (container, stack, row, grid, card, btn, field, empty, loading, alert, tabs, table) para telas novas.
+   Tema: o produto troca as variáveis --ui-* no :root dele. Nunca define cor/fundo do body nem box-sizing global (não mexe no layout que já existe). */
+:where(:root){
+  --ui-accent:#2f6fe0;--ui-accent-text:#fff;--ui-danger:#c62828;--ui-ok:#1b7f4b;--ui-warn:#9a6a00;
+  --ui-surface:#fff;--ui-text:#14171c;--ui-muted:#5b6472;--ui-border:#c9ced8;--ui-soft:#f1f3f7;--ui-focus:#e8a800;
+  --ui-radius:10px;--ui-gap:16px;--ui-font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--ui-target:40px;
+}
+
+/* ---- 1) elementos crus ---- */
+:where(button,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=image]),select,textarea){
+  font:inherit;font-family:var(--ui-font);box-sizing:border-box;max-width:100%;
+  border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-surface);color:var(--ui-text);padding:.5em .8em;
+}
+:where(button,[type=button],[type=submit],[type=reset]){cursor:pointer;font-weight:600;background:var(--ui-soft)}
+:where(button,[type=button],[type=submit],[type=reset]):where(:hover){border-color:var(--ui-accent)}
+:where(button,input,select,textarea):where(:disabled){opacity:.55;cursor:not-allowed}
+:where(select){padding-right:2em}
+:where(textarea){min-height:6em;resize:vertical}
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid var(--ui-focus);outline-offset:2px}
+
+/* ---- 2) classes .ui-* ---- */
+.ui-container{box-sizing:border-box;width:100%;max-width:1040px;margin-inline:auto;padding:24px 16px}
+.ui-stack{display:flex;flex-direction:column;gap:var(--ui-gap)}
+.ui-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.ui-grid{display:grid;gap:var(--ui-gap);grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.ui-grid>*,.ui-row>*,.ui-stack>*{min-width:0}
+.ui-card{box-sizing:border-box;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:calc(var(--ui-radius) + 4px);padding:20px;overflow-wrap:anywhere}
+.ui-card>:first-child{margin-top:0}.ui-card>:last-child{margin-bottom:0}
+.ui-muted{color:var(--ui-muted)}
+.ui-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--ui-target);min-width:var(--ui-target);padding:.55em 1.1em;
+  font:inherit;font-family:var(--ui-font);font-weight:600;line-height:1.2;text-decoration:none;cursor:pointer;color:var(--ui-text);background:var(--ui-soft);border:1px solid var(--ui-border);border-radius:var(--ui-radius)}
+.ui-btn:hover{border-color:var(--ui-accent)}
+.ui-btn.primary{background:var(--ui-accent);color:var(--ui-accent-text);border-color:var(--ui-accent)}
+.ui-btn.danger{background:var(--ui-danger);color:#fff;border-color:var(--ui-danger)}
+.ui-btn[disabled],.ui-btn[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.ui-field{display:flex;flex-direction:column;gap:6px}
+.ui-field>label,.ui-label{font-weight:600;font-size:.95rem}
+.ui-field input,.ui-field select,.ui-field textarea{min-height:var(--ui-target);width:100%}
+.ui-hint{font-size:.85rem;color:var(--ui-muted)}
+.ui-empty{padding:28px 16px;text-align:center;color:var(--ui-muted);border:1px dashed var(--ui-border);border-radius:var(--ui-radius)}
+.ui-loading{display:inline-flex;align-items:center;gap:10px;color:var(--ui-muted)}
+.ui-loading::before{content:"";width:1em;height:1em;border:2px solid var(--ui-border);border-top-color:var(--ui-accent);border-radius:50%;animation:ui-spin .8s linear infinite}
+@keyframes ui-spin{to{transform:rotate(360deg)}}
+.ui-alert{padding:12px 14px;border-radius:var(--ui-radius);border:1px solid var(--ui-border);background:var(--ui-soft);color:var(--ui-text)}
+.ui-alert.err{border-color:var(--ui-danger);color:var(--ui-danger);background:#fdecea}
+.ui-alert.ok{border-color:var(--ui-ok);color:var(--ui-ok);background:#e8f5ee}
+.ui-badge{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--ui-soft);border:1px solid var(--ui-border);font-size:.82rem;font-weight:600}
+.ui-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.ui-tab{box-sizing:border-box;min-height:var(--ui-target);padding:.5em 1em;font:inherit;font-weight:600;white-space:nowrap;cursor:pointer;color:var(--ui-text);background:var(--ui-soft);border:1px solid var(--ui-border);border-radius:var(--ui-radius)}
+.ui-tab[aria-selected=true],.ui-tab.active{background:var(--ui-accent);color:var(--ui-accent-text);border-color:var(--ui-accent)}
+.ui-table-wrap{overflow-x:auto;max-width:100%}
+.ui-table{border-collapse:collapse;width:100%}
+.ui-table th,.ui-table td{padding:10px 12px;border-bottom:1px solid var(--ui-border);text-align:left;vertical-align:top}
+.ui-table th{font-size:.85rem;color:var(--ui-muted);text-transform:uppercase;letter-spacing:.03em}
+.ui-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:640px){.ui-container{padding:16px 12px}.ui-card{padding:16px}.ui-row>.ui-btn{flex:1 1 auto}}
+@media (prefers-reduced-motion:reduce){.ui-loading::before{animation:none}}

@@ -9,7 +9,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import agent, blackbox, feedback, invariants, memory, planner, report, verify
+from . import agent, blackbox, feedback, invariants, memory, planner, report, uiquality, verify
 from .project import Project, ProjectError
 from .toolchain import ensure_node
 from .runner import Runner
@@ -18,7 +18,7 @@ from .store import Store
 ICON = {"pending": "·", "running": "▶", "done": "✓", "failed": "✗", "dropped": "⊘"}
 COLOR = {"pending": "\033[33m", "running": "\033[34m", "done": "\033[32m", "failed": "\033[31m", "dropped": "\033[90m"}
 R = "\033[0m"
-KNOWN = {"app", "play", "release", "memory", "bundle", "feedback", "report", "check", "init", "plan", "run", "do", "study", "status", "dashboard", "tasks", "verify", "retry", "drop", "use", "-h", "--help"}
+KNOWN = {"app", "play", "ui", "release", "memory", "bundle", "feedback", "report", "check", "init", "plan", "run", "do", "study", "status", "dashboard", "tasks", "verify", "retry", "drop", "use", "-h", "--help"}
 
 
 def render_status(p: Project, store: Store, events: int = 8) -> str:
@@ -147,6 +147,8 @@ def cmd_check(p, a):
     if getattr(a, "apply", False):
         ch = invariants.install_errors(p)
         print("✓ painel de erros visíveis instalado por código em: " + ", ".join(ch) if ch else "• painel de erros visíveis já estava instalado")
+        ch = invariants.install_ui(p)
+        print("✓ base de interface (autodev-ui.css) instalada por código em: " + ", ".join(ch) if ch else "• base de interface já estava instalada (ou o produto não tem páginas)")
     broken = invariants.violations(p)
     print("Regras imutáveis aplicáveis:\n" + invariants.rules_text(p))
     if not broken:
@@ -159,6 +161,20 @@ def cmd_check(p, a):
     else:
         print("\n(use `autodev check --fix` para criar a tarefa que conserta, ou `autodev run`, que faz isso sozinho)")
     return 1
+
+
+def cmd_ui(p: Project, a) -> int:
+    """Mede a interface do produto rodando (celular, tablet, desktop) e imprime os defeitos; sem modelo, sem gasto."""
+    if not p.cfg.get("product"):
+        print("este projeto não tem produto para abrir (veja `autodev play --list`)"); return 2
+    if a.apply:
+        ch = invariants.install_ui(p)
+        print("✓ base de interface instalada em: " + ", ".join(ch) if ch else "• base de interface já estava instalada")
+    achados, err = uiquality.audit_project(p)
+    if err:
+        print(f"✗ não consegui medir: {err}"); return 2
+    print(uiquality.render(achados) or "✓ nenhum defeito de interface medido (390, 768 e 1280 px)")
+    return 1 if any(x["severity"] == "grave" for x in achados) else 0
 
 
 def cmd_memory(p: Project, a) -> int:
@@ -252,6 +268,7 @@ def main(argv=None):
     s.add_argument("--out", default="autodev-repo", help="pasta de saída (padrão: ./autodev-repo)")
     s = sub.add_parser("bundle", help="gera a CAIXA-PRETA (.zip com tudo para diagnóstico)"); s.add_argument("--reason", default="manual")
     s = sub.add_parser("report", help="relatório de diagnóstico (eventos + transcrições) para o mantenedor"); s.add_argument("--print", action="store_true")
+    s = sub.add_parser("ui", help="mede a interface do produto rodando (celular/tablet/desktop)"); s.add_argument("--apply", action="store_true", help="instala antes a base autodev-ui.css")
     s = sub.add_parser("check", help="confere as regras imutáveis"); s.add_argument("--fix", action="store_true"); s.add_argument("--apply", action="store_true", help="instala por código o painel de erros visíveis (idempotente) nas páginas que não o têm")
     s = sub.add_parser("feedback", help="feedback dos usuários do produto"); s.add_argument("action", nargs="?", default="list", choices=["list", "ingest", "show", "resolve"]); s.add_argument("id", nargs="?")
     s = sub.add_parser("memory", help="memória durável: decisões, lições e padrões (projeto e global)")
@@ -301,7 +318,7 @@ def main(argv=None):
             except KeyboardInterrupt:
                 return 0
         else:
-            return {"plan": cmd_plan, "run": cmd_run, "bundle": cmd_bundle, "report": cmd_report, "check": cmd_check, "feedback": cmd_feedback, "memory": cmd_memory, "do": cmd_do, "study": cmd_study, "verify": cmd_verify,
+            return {"plan": cmd_plan, "run": cmd_run, "bundle": cmd_bundle, "report": cmd_report, "check": cmd_check, "ui": cmd_ui, "feedback": cmd_feedback, "memory": cmd_memory, "do": cmd_do, "study": cmd_study, "verify": cmd_verify,
                     "retry": lambda p, a: Store(p.state_dir, p.name).update(a.id, status="pending", attempts=0, replans=0, error=None) and print("ok"),
                     "drop": lambda p, a: Store(p.state_dir, p.name).update(a.id, status="dropped") and print("ok")}[a.cmd](p, a)
     except ProjectError as e:

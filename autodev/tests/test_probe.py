@@ -18,11 +18,14 @@ ROOT = Path(__file__).resolve().parents[2]
 WIDGET = ROOT / "autodev" / "templates" / "errors" / "autodev-errors.js"
 SKIP = probe.available()
 
-HEALTHY = {
-    "index.html": '<!doctype html><html><head><title>Loja</title></head><body><h1>Minha loja de plantas</h1><p>Escolha uma planta para ver os detalhes.</p>'
-                  '<input id="q" placeholder="buscar"><button onclick="document.getElementById(\'out\').textContent=\'3 plantas encontradas\'">Buscar</button>'
-                  '<div id="out"></div><a href="/sobre.html">Sobre a loja</a></body></html>',
-    "sobre.html": '<!doctype html><html><body><h1>Sobre</h1><p>Somos uma loja pequena que vende plantas de verdade.</p><a href="/">Voltar</a></body></html>',
+HEAD = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{t}</title>' \
+       '<link rel="stylesheet" href="/autodev-ui.css"></head>'
+HEALTHY = {      # saudável DE VERDADE: sem erro de JS e também com a base de interface (controles estilizados, rótulo, título, idioma, viewport)
+    "index.html": HEAD.format(t="Loja") + '<body><main class="ui-container ui-stack"><h1>Minha loja de plantas</h1><p>Escolha uma planta para ver os detalhes.</p>'
+                  '<div class="ui-field"><label for="q">Buscar</label><input id="q" placeholder="buscar"></div>'
+                  '<div class="ui-row"><button class="ui-btn primary" onclick="document.getElementById(\'out\').textContent=\'3 plantas encontradas\'">Buscar</button></div>'
+                  '<div id="out"></div><p><a href="/sobre.html">Sobre a loja</a></p></main></body></html>',
+    "sobre.html": HEAD.format(t="Sobre") + '<body><main class="ui-container"><h1>Sobre</h1><p>Somos uma loja pequena que vende plantas de verdade.</p><p><a href="/">Voltar</a></p></main></body></html>',
 }
 BAD = {
     "index.html": '<!doctype html><html><body><h1>O CONSTRUTOR — AUTODEV ENGINE FACTORY</h1><p>Pipeline ativo de engenharia · 152 testes físicos no disco · '
@@ -40,6 +43,7 @@ def make_site(tmp: Path, pages: dict) -> Project:
     (d / "package.json").write_text('{"name":"site","type":"module"}')
     for n, html in pages.items():
         (d / "public" / n).write_text(html)
+    (d / "public" / "autodev-ui.css").write_text((ROOT / "autodev" / "templates" / "design" / "autodev-ui.css").read_text())
     Project.init(d)
     cfg = json.loads((d / "autodev.json").read_text())
     cfg["product"] = {"type": "web", "serve_cmd": "cd public && exec python3 -m http.server $PORT --bind 127.0.0.1", "port_env": "PORT",

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urljoin, urlparse
 
-from . import visual
+from . import uiquality, visual
 
 DEAD_GRAVE = 3                  # a partir de N botões mortos o achado vira grave
 STRONG_FAKE = ("autodev", "engine factory", "zero-honor", "pipeline ativo")
@@ -283,12 +283,17 @@ def run(project, out_dir: Path, max_pages: int = 5, max_clicks: int = 30, budget
                     if lp not in done and lp not in todo and not re.search(r"\.(js|css|png|jpe?g|gif|svg|ico|glb|json|zip)$", lp, re.I) \
                             and not lp.startswith("/api"):
                         todo.append(lp)
+            ui_achados: List[Dict[str, Any]] = []
+            try:                                              # qualidade de interface: celular/tablet/desktop, nas mesmas páginas
+                ui_achados = uiquality.audit(browser, base, [pg["pagina"] for pg in pages if not pg.get("erro_navegacao")][:3])
+            except Exception:
+                pass
             browser.close()
     except Exception as e:
         return {"disponivel": True, "ok": False, "motivo": f"a sonda quebrou: {str(e)[:300]}", "achados": [], "paginas": pages}
     finally:
         visual.stop(proc)
-    findings = analyze(pages)
+    findings = analyze(pages) + ui_achados
     rep = {"disponivel": True, "ok": True, "quando": time.strftime("%Y-%m-%dT%H:%M:%S"), "segundos": round(time.time() - t0, 1),
            "paginas": pages, "achados": findings}
     try:

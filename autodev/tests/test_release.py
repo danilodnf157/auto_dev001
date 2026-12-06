@@ -62,6 +62,7 @@ class Montagem(unittest.TestCase):
                     ".github/PULL_REQUEST_TEMPLATE.md", ".github/ISSUE_TEMPLATE/problema.md", ".github/ISSUE_TEMPLATE/ideia.md",
                     ".github/workflows/tests.yml", ".github/workflows/release.yml",
                     "bin/autodev", "bin/autodev-app", "autodev/cli.py", "autodev/keyvault.py", "autodev/play.py", "autodev/packaging.py",
+                    "autodev/uiquality.py", "autodev/templates/design/autodev-ui.css",
                     "launchers/Iniciar-AutoDev.sh", "launchers/Iniciar-AutoDev.bat", "launchers/Testar-Produtos.sh", "launchers/Testar-Produtos.bat",
                     "site/index.html", "site/manual.html", "site/comunidade.html", "site/404.html", "site/assets/style.css", "site/partials/nav.html",
                     "scripts/build-site.mjs", "scripts/build-packages.py"):

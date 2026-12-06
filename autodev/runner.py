@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import agent, assets, blackbox, feedback, invariants, planner, probe, requirements, memory, suggestions, verify, visual
+from . import agent, assets, blackbox, feedback, invariants, planner, probe, requirements, memory, suggestions, uiquality, verify, visual
 from . import claudemotor, deepseekkeys, diagnose, groqbrain, learning, modelmem, priority, supervisor, testcheck
 from .context import build_pack
 from .project import Project, ProjectError, file_cmd, git
@@ -219,6 +219,8 @@ class Runner:
                 feedback.ingest(self.p, self.store, agent, self.log)
                 for tid in invariants.ensure(self.p, self.store):
                     self.log(f"⚖ regra imutável violada: criada a tarefa {tid} (prioridade máxima)")
+                if self.p.snapshot_if_dirty():
+                    self.log("• base de interface instalada por código e salva em commit")
                 self.store.set_active()
             n = 0
             while True:
@@ -484,6 +486,7 @@ class Runner:
                   f"linhas, não use git nem rode outro runner de testes dentro do teste. Em lista que cresce, verifique que o item existe, não o total exato. "
                   f"Todo servidor ou processo que o teste abrir tem de ser encerrado.\n"
                   f"- Não rode nada. Responda em 1 linha.\n\n{head}")
+        ui = "\n\n" + uiquality.GUIDE if self._touches_ui(t) else ""
         builder = (f"Você é o BUILDER. Faça o teste `{t['test_file']}` passar sem quebrar os demais.\n"
                    f"- NÃO edite arquivos de teste (qualquer mudança neles é descartada automaticamente).\n"
                    f"- Código real e completo: sem TODO/stub/placeholder e sem valores fixos que só satisfaçam o teste.\n"
@@ -491,8 +494,16 @@ class Runner:
                    f"- Rode `{fcmd}` na pasta do projeto e corrija até passar.\n"
                    f"- Se for IMPOSSÍVEL por falta de algo que não existe (módulo, dado, asset), não improvise: responda uma linha "
                    f"começando com `PRECISA:` explicando o que falta.\n"
-                   f"- Termine com 3 linhas: o que fez / arquivos / resultado do teste.\n\n{head}")
+                   f"- Termine com 3 linhas: o que fez / arquivos / resultado do teste.\n\n{head}{ui}")
         return tester, builder
+
+    def _touches_ui(self, t: Dict[str, Any]) -> bool:
+        """A tarefa mexe na interface de um produto web? (só então o construtor recebe as diretrizes de interface)"""
+        if not self.p.cfg.get("product"):
+            return False
+        files = [str(f).lower() for f in t.get("files", [])]
+        return any(f.endswith((".html", ".htm", ".css", ".svelte", ".vue", ".jsx", ".tsx")) or "/public/" in "/" + f or f.startswith(("public/", "static/", "www/"))
+                   for f in files)
 
     def _build(self, t: Dict[str, Any], wt: Path) -> Tuple[bool, str]:
         pdir = wt / self.p.rel
@@ -786,6 +797,14 @@ class Runner:
             for fid in feedback.sync_resolved(self.p, self.store, merged):
                 self.store.event("feedback_resolvido", id=fid, commit=merged)
         suggestions.sync(self.p, self.store)
+        if self.p.cfg.get("product") and self._touches_ui(t):
+            try:                                        # tela nova ou mudada: a base de interface entra por código, sem esperar o próximo run
+                ch = invariants.install_ui(self.p)
+                if ch:
+                    self.p.snapshot_if_dirty()
+                    self.log("• base de interface aplicada por código em: " + ", ".join(ch[:4]))
+            except Exception as e:
+                self.store.event("ui_instalacao_falhou", motivo=f"{type(e).__name__}: {e}"[:200])
         self._handoff()
 
     # ---------- objetivo: planejar -> executar -> avaliar -> repetir ----------
@@ -907,6 +926,7 @@ class Runner:
                 self.log(f"⚖ o avaliador disse 'pronto', mas regra imutável falha: {list(broken)} — não aceito.")
                 self.store.event("done_rejected", regras=",".join(broken))
                 invariants.ensure(self.p, self.store)
+                self.p.snapshot_if_dirty()
             elif cov:
                 if cov["atendidos"] > best:
                     best, stall = cov["atendidos"], 0

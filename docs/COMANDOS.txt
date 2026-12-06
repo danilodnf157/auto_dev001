@@ -371,3 +371,8 @@ MONTAR O REPOSITÓRIO / SITE (release.py, packaging.py)
   gera autodev-linux.tar.gz / autodev-windows.zip com versão (data do commit + hash) e SHA-256 do código atual, e monta dist/ com os links das
   variáveis de ambiente (REPO_URL, ISSUES_URL, RELEASES_URL, DISCUSSIONS_URL, CHAT_URL, DONATE_URL, SITE_URL, SITE_TITLE; veja .env.example).
   /downloads/latest.json diz a versão atual. Tag v* no GitHub cria uma Release com os pacotes (.github/workflows/release.yml).
+
+autodev ui [--apply]      mede a interface do produto rodando (celular 390, tablet 768, desktop 1280): controle cru, rolagem
+                          horizontal, alvos pequenos, texto quebrado, "Carregando..." preso, contraste, rótulos, título, idioma.
+                          --apply instala antes a base autodev-ui.css. Sai com 1 se houver defeito grave. Sem modelo, sem gasto.
+autodev check --apply     instala por código o painel de erros e a base de interface (autodev-ui.css) nas páginas que não têm
