@@ -1,20 +1,24 @@
-"""Piloto automático (autodev/supervisor.py): retoma, reinicia e recarrega sozinho; o disjuntor pede o dono só quando reiniciar não adianta.
+"""Piloto automático (autodev/workflow/supervisor.py): retoma, reinicia e recarrega sozinho; o disjuntor pede o dono só quando reiniciar não adianta.
 Sem processos reais e sem tokens: harness falso e agente falso."""
 import os as _os, tempfile as _tf
 _os.environ.setdefault("AUTODEV_HOME", _tf.mkdtemp(prefix="autodev-test-home-"))
 
 import json
+import subprocess
 import time
 import unittest
 from pathlib import Path
 
-from autodev import agent, diagnose, requirements, runopts, supervisor
-from autodev.agent import AgentResult
-from autodev.project import Project
-from autodev.runner import Runner
-from autodev.store import Store
 from autodev.tests import test_flow
 from autodev.tests.test_groqbrain import FlowBase
+from autodev.core.project import Project
+from autodev.core.store import Store
+from autodev.engines import agent, runopts
+from autodev.engines.agent import AgentResult
+from autodev.knowledge import diagnose
+from autodev.workflow import requirements, supervisor
+from autodev.workflow.runner import Runner
+from autodev.app import common
 
 OLD = 10_000.0
 
@@ -204,12 +208,12 @@ class HarnessTest(unittest.TestCase):
         self.alive, self.killed = {"v": False}, []
         self.h.runner = lambda p: {"running": self.alive["v"], "pid": 777 if self.alive["v"] else None, "since": time.time()}
         self.srv = appserver
-        self._alive, self._kill = appserver._alive, self.h._kill
-        appserver._alive = lambda pid: bool(self.alive["v"]) and pid == 777
+        self._alive, self._kill = common._alive, self.h._kill
+        common._alive = lambda pid: bool(self.alive["v"]) and pid == 777
         self.h._kill = lambda pid: (self.killed.append(pid), self.alive.update(v=False))
 
     def tearDown(self):
-        self.srv._alive = self._alive
+        common._alive = self._alive
         self.tmp.cleanup()
 
     def test_parar_pausa_o_piloto_e_iniciar_religa(self):
@@ -222,22 +226,22 @@ class HarnessTest(unittest.TestCase):
         class FakeProc:
             pid = 31337
             def poll(self): return None
-        real = self.srv.subprocess.Popen
+        real = subprocess.Popen
         fake = lambda cmd, *a, **k: (spawned.append(cmd), FakeProc())[1] if "autodev.cli" in " ".join(map(str, cmd)) else real(cmd, *a, **k)
-        self.srv.subprocess.Popen = fake                                                         # NUNCA subir trabalhador de verdade num teste (git etc. seguem reais)
+        subprocess.Popen = fake                                                         # NUNCA subir trabalhador de verdade num teste (git etc. seguem reais)
         try:
             self.alive["v"] = False
             self.assertTrue(self.h.start("proj")["ok"])                                          # o dono mandou iniciar
         finally:
-            self.srv.subprocess.Popen = real
+            subprocess.Popen = real
         self.assertEqual(len(spawned), 1)
         self.assertFalse(supervisor.load(self.p.state_dir)["paused"])
         supervisor.pause(self.p.state_dir, "parado por você"); self.alive["v"] = False
-        self.srv.subprocess.Popen = fake
+        subprocess.Popen = fake
         try:
             self.assertTrue(self.h.start("proj", by_pilot=True)["ok"])                          # o piloto retomando NÃO desfaz a pausa do dono
         finally:
-            self.srv.subprocess.Popen = real
+            subprocess.Popen = real
         self.assertTrue(supervisor.load(self.p.state_dir)["paused"])
 
     def test_reiniciar_para_espera_sair_e_inicia_de_novo_sem_pausar_o_piloto(self):

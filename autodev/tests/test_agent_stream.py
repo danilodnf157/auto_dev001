@@ -9,7 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autodev import agent, claude_agent
+from autodev.engines import agent
+from autodev.engines.claude import claude_agent
 
 EVENTS = [
     {"event": "init", "conversation_id": "c1", "init": {"model": "m", "cwd": "/x", "tools": ["run_command"]}},

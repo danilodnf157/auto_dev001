@@ -9,16 +9,20 @@ import time
 import traceback
 from pathlib import Path
 
-from . import agent, blackbox, feedback, invariants, memory, planner, report, uiquality, uxaudit, uxtasks, verify
-from .project import Project, ProjectError
-from .toolchain import ensure_node
-from .runner import Runner
-from .store import Store
+from autodev.core import verify
+from autodev.core.project import Project, ProjectError
+from autodev.core.store import Store
+from autodev.core.toolchain import ensure_node
+from autodev.engines import agent
+from autodev.knowledge import memory
+from autodev.quality import invariants, uiquality, uxaudit, uxtasks
+from autodev.workflow import blackbox, feedback, handoff, planner, report
+from autodev.workflow.runner import Runner
 
 ICON = {"pending": "·", "running": "▶", "done": "✓", "failed": "✗", "dropped": "⊘"}
 COLOR = {"pending": "\033[33m", "running": "\033[34m", "done": "\033[32m", "failed": "\033[31m", "dropped": "\033[90m"}
 R = "\033[0m"
-KNOWN = {"app", "play", "ui", "release", "memory", "bundle", "feedback", "report", "check", "init", "plan", "run", "do", "study", "status", "dashboard", "tasks", "verify", "retry", "drop", "use", "-h", "--help"}
+KNOWN = {"app", "play", "map", "shims", "ui", "release", "memory", "bundle", "feedback", "report", "check", "init", "plan", "run", "do", "study", "status", "dashboard", "tasks", "verify", "retry", "drop", "use", "-h", "--help"}
 
 
 def render_status(p: Project, store: Store, events: int = 8) -> str:
@@ -114,7 +118,7 @@ def cmd_bundle(p, a):
 
 
 def cmd_release(a):
-    from . import release
+    from autodev.delivery import release
     try:
         info = release.build(Path(a.out))
     except release.ReleaseError as e:
@@ -124,7 +128,7 @@ def cmd_release(a):
 
 
 def cmd_play(a):
-    from . import play
+    from autodev.delivery import play
     if a.list:
         for x in play.products():
             print(f"{'✓' if x['runnable'] else '-'} {x['name']:<20} {x['cmd'] or 'sem produto para abrir'}")
@@ -132,8 +136,34 @@ def cmd_play(a):
     return play.play(a.names or None, open_browser=not a.no_browser)
 
 
+def cmd_shims(a):
+    """Ponteiros transitórios dos caminhos antigos (`autodev.runner` -> `autodev.workflow.runner`) para processos antigos não quebrarem."""
+    from autodev.delivery import legacy
+    from autodev.paths import PKG_DIR
+    if a.remove:
+        gone = legacy.remove_shims(PKG_DIR); print(f"✓ {len(gone)} ponteiro(s) removido(s)"); return 0
+    if a.write:
+        done = legacy.write_shims(PKG_DIR); print(f"✓ {len(done)} ponteiro(s) escrito(s) em {PKG_DIR}"); return 0
+    have = [p.stem for p in PKG_DIR.glob("*.py") if legacy.is_shim(p)]
+    print(f"{len(have)} ponteiro(s) de caminho antigo presente(s): {', '.join(have) or '-'}"); return 0
+
+
+def cmd_map(a):
+    """Mapa do código (pastas e módulos, gerado das docstrings). --write atualiza o bloco do ARCHITECTURE.md."""
+    from autodev.delivery import archmap
+    from autodev.paths import REPO_ROOT
+    if not a.write:
+        print(archmap.render()); return 0
+    doc = next((p for p in (REPO_ROOT / "ARCHITECTURE.md", REPO_ROOT / "docs" / "ARCHITECTURE.md") if p.exists()), None)
+    if not doc:
+        print("✗ não achei ARCHITECTURE.md"); return 1
+    doc.write_text(archmap.embed(doc.read_text()))
+    print(f"✓ mapa atualizado em {doc}")
+    return 0
+
+
 def cmd_app(a):
-    from .app.server import serve
+    from autodev.app.server import serve
     kw = {"root": Path(a.root).resolve()} if a.root else {}
     serve(port=a.port, open_browser=not a.no_browser, auto=not a.no_auto, **kw)
 
@@ -187,7 +217,7 @@ def cmd_ui(p: Project, a) -> int:
     if frames and not as_json:
         txt += "\nquadros da transição: " + ", ".join(str(f) for f in frames)
     if getattr(a, "tasks", False):
-        from . import requirements
+        from autodev.workflow import requirements
         ids = uxtasks.enqueue(p, Store(p.state_dir, p.name), achados, requirements.load(p))
         txt += "\ntarefas de UX criadas: " + (", ".join(ids) or "(nenhuma: já estavam na fila ou esgotaram as tentativas)")
     out({"achados": achados, "erro": "", "quadros": [str(f) for f in frames]}, txt or "✓ nenhum defeito de experiência ou interface medido")
@@ -197,7 +227,7 @@ def cmd_ui(p: Project, a) -> int:
 def cmd_memory(p: Project, a) -> int:
     store = Store(p.state_dir, p.name)
     if a.action == "handoff":
-        print(memory.handoff(p, store)); return 0
+        print(handoff.handoff(p, store)); return 0
     if a.action == "promote":
         n, why = memory.promote(p, store, agent, planner._ask)
         print(f"{n} aprendizado(s) para a memória global" + (f" ({why})" if why else "")); return 0 if not why or n else 1
@@ -286,6 +316,8 @@ def main(argv=None):
     s.add_argument("--out", default="autodev-repo", help="pasta de saída (padrão: ./autodev-repo)")
     s = sub.add_parser("bundle", help="gera a CAIXA-PRETA (.zip com tudo para diagnóstico)"); s.add_argument("--reason", default="manual")
     s = sub.add_parser("report", help="relatório de diagnóstico (eventos + transcrições) para o mantenedor"); s.add_argument("--print", action="store_true")
+    s = sub.add_parser("shims", help="ponteiros transitórios dos caminhos antigos (--write / --remove)"); s.add_argument("--write", action="store_true"); s.add_argument("--remove", action="store_true")
+    s = sub.add_parser("map", help="mapa do código (cada pasta e módulo numa linha, das docstrings)"); s.add_argument("--write", action="store_true", help="atualiza o bloco do ARCHITECTURE.md")
     s = sub.add_parser("ui", help="mede a interface do produto rodando (celular/tablet/desktop)"); s.add_argument("--apply", action="store_true", help="instala antes a base autodev-ui.css/js"); s.add_argument("--only", default="", help="tipos de achado separados por vírgula"); s.add_argument("--page", default=None, help="mede só esta página (ex.: /)"); s.add_argument("--json", action="store_true"); s.add_argument("--tasks", action="store_true", help="cria as tarefas de conserto (use com o laço parado)")
     s = sub.add_parser("check", help="confere as regras imutáveis"); s.add_argument("--fix", action="store_true"); s.add_argument("--apply", action="store_true", help="instala por código o painel de erros visíveis (idempotente) nas páginas que não o têm")
     s = sub.add_parser("feedback", help="feedback dos usuários do produto"); s.add_argument("action", nargs="?", default="list", choices=["list", "ingest", "show", "resolve"]); s.add_argument("id", nargs="?")
@@ -322,6 +354,10 @@ def main(argv=None):
             return cmd_play(a)
         if a.cmd == "release":
             return cmd_release(a)
+        if a.cmd == "map":
+            return cmd_map(a)
+        if a.cmd == "shims":
+            return cmd_shims(a)
         p = proj = Project.find(Path(a.chdir) if a.chdir else None)
         if a.cmd in (None, "status"):
             print(render_status(p, Store(p.state_dir, p.name)))

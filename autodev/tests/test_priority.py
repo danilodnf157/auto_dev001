@@ -1,4 +1,4 @@
-"""Escolher o melhor caminho: ranking por valor com motivo, anti-acúmulo, checkpoint, requisitos órfãos e substituídos (autodev/priority.py)."""
+"""Escolher o melhor caminho: ranking por valor com motivo, anti-acúmulo, checkpoint, requisitos órfãos e substituídos (autodev/workflow/priority.py)."""
 import os as _os, tempfile as _tf
 _os.environ.setdefault("AUTODEV_HOME", _tf.mkdtemp(prefix="autodev-test-home-"))
 
@@ -6,11 +6,12 @@ import json
 import unittest
 from pathlib import Path
 
-from autodev import agent, priority, requirements
-from autodev.agent import AgentResult
-from autodev.store import Store
 from autodev.tests import test_flow
 from autodev.tests.test_groqbrain import FlowBase
+from autodev.core.store import Store
+from autodev.engines import agent
+from autodev.engines.agent import AgentResult
+from autodev.workflow import priority, requirements
 
 
 def req(i, prio="core", status="parcial", title=None, cen="abra a tela e faça o fluxo completo do começo ao fim"):
@@ -224,7 +225,7 @@ class RunnerPriorityTest(FlowBase):
 
 
 def Runner_(p):
-    from autodev.runner import Runner
+    from autodev.workflow.runner import Runner
     return Runner(p, log=lambda *_: None, max_turns=40)
 
 

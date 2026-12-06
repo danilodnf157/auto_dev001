@@ -11,9 +11,9 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from autodev.core.project import Project
+from autodev.core.store import Store
 from autodev.app import server as appserver
-from autodev.project import Project
-from autodev.store import Store
 
 REPO = Path(__file__).resolve().parents[2]
 

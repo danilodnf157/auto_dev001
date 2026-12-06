@@ -12,7 +12,8 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from autodev import agent, groq_agent, groqkeys, runopts
+from autodev.engines import agent, runopts
+from autodev.engines.groq import groq_agent, groqbrain, groqkeys
 
 KA, KB, KC = ("gsk_" + c * 24 for c in "ABC")
 
@@ -93,12 +94,12 @@ class KeysTest(Base):
 
     def test_a_tela_nunca_recebe_a_chave_inteira(self):
         self.keys(KA, KB)
-        v = json.dumps(groqkeys.view(), ensure_ascii=False)
+        v = json.dumps(groqbrain.view(), ensure_ascii=False)
         for k in (KA, KB): self.assertNotIn(k, v)
         self.assertIn("gsk_…AAAA", v)
         kid = groqkeys.load()["keys"][0]["id"]
         self.assertTrue(groqkeys.remove_key(kid)); self.assertFalse(groqkeys.remove_key(kid))
-        self.assertEqual(len(groqkeys.view()["keys"]), 1)
+        self.assertEqual(len(groqbrain.view()["keys"]), 1)
 
     def test_rodizio_usa_sempre_a_menos_recente_e_pula_espera_e_invalida(self):
         a, b, c = self.keys(KA, KB, KC)
@@ -115,21 +116,21 @@ class KeysTest(Base):
 
     def test_cadeia_de_modelos(self):
         chain = ["gemini-3.8-flash-high", "gemini-4-neon-high"]
-        self.assertEqual(groqkeys.adjust_chain(chain), chain)                              # sem chaves/desligado
-        a, = self.keys(KA, enable=False); self.assertEqual(groqkeys.adjust_chain(chain), chain)
+        self.assertEqual(groqbrain.adjust_chain(chain), chain)                              # sem chaves/desligado
+        a, = self.keys(KA, enable=False); self.assertEqual(groqbrain.adjust_chain(chain), chain)
         groqkeys.set_options(enabled=True)
-        self.assertEqual(groqkeys.adjust_chain(chain)[-1], "groq:openai/gpt-oss-120b")     # padrão: quando o Gemini acabar
+        self.assertEqual(groqbrain.adjust_chain(chain)[-1], "groq:openai/gpt-oss-120b")     # padrão: quando o Gemini acabar
         groqkeys.set_options(use="primary")
-        self.assertEqual(groqkeys.adjust_chain(chain)[-1], "groq:openai/gpt-oss-120b")      # sem fase/tentativa conhecida: só reserva
+        self.assertEqual(groqbrain.adjust_chain(chain)[-1], "groq:openai/gpt-oss-120b")      # sem fase/tentativa conhecida: só reserva
         agent.set_context("builder", 1)
         try:
-            self.assertEqual(groqkeys.adjust_chain(chain)[0], "groq:openai/gpt-oss-120b")  # no lugar do Gemini (fase elegível, 1ª tentativa)
-            agent.set_context("builder", 3); self.assertEqual(groqkeys.adjust_chain(chain)[-1], "groq:openai/gpt-oss-120b")   # escalou: modelos fortes primeiro
-            agent.set_context("assess_turn", 1); self.assertEqual(groqkeys.adjust_chain(chain)[-1], "groq:openai/gpt-oss-120b")  # estratégia nunca fica com o Groq na frente
+            self.assertEqual(groqbrain.adjust_chain(chain)[0], "groq:openai/gpt-oss-120b")  # no lugar do Gemini (fase elegível, 1ª tentativa)
+            agent.set_context("builder", 3); self.assertEqual(groqbrain.adjust_chain(chain)[-1], "groq:openai/gpt-oss-120b")   # escalou: modelos fortes primeiro
+            agent.set_context("assess_turn", 1); self.assertEqual(groqbrain.adjust_chain(chain)[-1], "groq:openai/gpt-oss-120b")  # estratégia nunca fica com o Groq na frente
         finally:
             agent.clear_context()
-        self.assertEqual(groqkeys.adjust_chain(["claude-sonnet-5-5-high"])[-1], "groq:openai/gpt-oss-120b")   # claude: só no fim
-        groqkeys.kill(a, "401"); self.assertEqual(groqkeys.adjust_chain(chain), chain)     # todas inválidas: não entra
+        self.assertEqual(groqbrain.adjust_chain(["claude-sonnet-5-5-high"])[-1], "groq:openai/gpt-oss-120b")   # claude: só no fim
+        groqkeys.kill(a, "401"); self.assertEqual(groqbrain.adjust_chain(chain), chain)     # todas inválidas: não entra
         with self.assertRaises(ValueError): groqkeys.set_options(use="x")
         with self.assertRaises(ValueError): groqkeys.set_options(model="a b;rm")
 
@@ -138,10 +139,10 @@ class KeysTest(Base):
         self.fake.modes[KB] = "401"
         r = groqkeys.test_key(a)
         self.assertTrue(r["ok"] and r["tem_modelo"]); self.assertEqual(r["tpm"], 8000); self.assertIn("pequeno", r["aviso"])
-        self.assertEqual(groqkeys.view()["keys"][0]["tpm"], 8000)
+        self.assertEqual(groqbrain.view()["keys"][0]["tpm"], 8000)
         r = groqkeys.test_key(b)
         self.assertFalse(r["ok"]); self.assertEqual(r["status"], 401); self.assertNotIn(KB, json.dumps(r))     # a mensagem do servidor ecoava a chave
-        self.assertEqual(groqkeys.view()["keys"][1]["status"], "invalida")
+        self.assertEqual(groqbrain.view()["keys"][1]["status"], "invalida")
         self.assertNotIn(KB, groqkeys.state_file().read_text())
         self.fake.tpm = "250000"; self.assertNotIn("aviso", groqkeys.test_key(a))
 
@@ -162,7 +163,7 @@ class AgentTest(Base):
         a, b = self.keys(KA, KB); self.fake.modes[KA] = "429"; ev = []
         r = self.run_agent(ev)
         self.assertTrue(r.ok, r.error); self.assertEqual(self.fake.calls[:2], [KA, KB])
-        v = {k["id"]: k for k in groqkeys.view()["keys"]}
+        v = {k["id"]: k for k in groqbrain.view()["keys"]}
         m1 = "openai/gpt-oss-120b"
         self.assertAlmostEqual(v[a]["modelos"][m1]["espera"], 30, delta=2)                  # a espera é do PAR chave+modelo...
         self.assertEqual(v[a]["modelos"]["llama-3.3-70b-versatile"]["espera"], 0)           # ...os outros modelos da chave seguem livres
@@ -179,14 +180,14 @@ class AgentTest(Base):
     def test_401_marca_invalida_e_segue_para_a_proxima(self):
         a, b = self.keys(KA, KB); self.fake.modes[KA] = "401"
         r = self.run_agent()
-        self.assertTrue(r.ok, r.error); self.assertEqual([k["status"] for k in groqkeys.view()["keys"]], ["invalida", "ok"])
+        self.assertTrue(r.ok, r.error); self.assertEqual([k["status"] for k in groqbrain.view()["keys"]], ["invalida", "ok"])
         self.assertNotIn(KA, groqkeys.state_file().read_text())
 
     def test_413_nao_e_cota_nao_castiga_a_chave_e_explica(self):
         self.keys(KA); self.fake.modes[KA] = "413"
         r = self.run_agent()
         self.assertFalse(r.ok); self.assertIn("413", r.error); self.assertEqual(r.infra, "modelo")
-        self.assertEqual(groqkeys.view()["keys"][0]["status"], "ok")                        # nada de espera/invalidação por isso
+        self.assertEqual(groqbrain.view()["keys"][0]["status"], "ok")                        # nada de espera/invalidação por isso
 
     def test_chamada_de_ferramenta_invalida_e_repetida_uma_vez(self):
         self.keys(KA); self.fake.modes[KA] = "toolfail"

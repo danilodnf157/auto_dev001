@@ -10,9 +10,13 @@ import time
 import unittest
 from pathlib import Path
 
-from autodev import agent, claude_agent, groq_agent, groqbrain, learning, modelmem, verify
-from autodev.agent import AgentResult
-from autodev.runner import Runner
+from autodev.core import verify
+from autodev.engines import agent, modelmem
+from autodev.engines.agent import AgentResult
+from autodev.engines.claude import claude_agent
+from autodev.engines.groq import groq_agent, groqbrain
+from autodev.knowledge import learning
+from autodev.workflow.runner import Runner
 
 import test_flow
 from test_flow import IMPL_OK, TEST_OK, writer

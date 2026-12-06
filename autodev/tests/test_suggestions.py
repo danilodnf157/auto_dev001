@@ -7,10 +7,11 @@ import json
 import unittest
 from pathlib import Path
 
-from autodev import agent, planner, requirements, suggestions
-from autodev.agent import AgentResult
+from autodev.tests.test_requirements import Base, fenced, Router, task
+from autodev.engines import agent
+from autodev.engines.agent import AgentResult
+from autodev.workflow import planner, requirements, suggestions
 from autodev.app import server as appserver
-from autodev.tests.test_requirements import Base, Router, fenced, task
 
 
 class SuggestionsTest(Base):

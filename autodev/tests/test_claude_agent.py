@@ -1,4 +1,4 @@
-"""Claude Code como motor (autodev/claude_agent.py): conta (assinatura x chave), ambiente limpo, stream -> eventos, limite do plano e conta recusada.
+"""Claude Code como motor (autodev/engines/claude/claude_agent.py): conta (assinatura x chave), ambiente limpo, stream -> eventos, limite do plano e conta recusada.
 Nenhum token gasto: um `claude` falso no PATH responde o formato stream-json."""
 import os as _os, tempfile as _tf
 _os.environ.setdefault("AUTODEV_HOME", _tf.mkdtemp(prefix="autodev-test-home-"))
@@ -10,7 +10,8 @@ import time
 import unittest
 from pathlib import Path
 
-from autodev import agent, claude_agent, claudemotor, credits, runopts
+from autodev.engines import agent, credits, runopts
+from autodev.engines.claude import claude_agent, claudemotor
 from autodev.app import server as appserver
 
 KEY = "sk-ant-api03-" + "A1b2C3d4_-" * 4 + "WXYZ"
@@ -100,11 +101,11 @@ class MotorTest(Base):
         self.assertIn("Invalid API key", s["conexao"]["erro"]); self.assertNotIn(KEY, json.dumps(s)); self.assertNotIn(KEY, r.error)
         self.assertEqual([x["principal"] for x in credits.summary()["linhas"] if x["id"] == "claude"], ["conta recusada"])
         self.mode("ok")
-        self.assertTrue(claude_agent.test_connection()["ok"])
+        self.assertTrue(claudemotor.test_connection()["ok"])
         self.assertEqual(claudemotor.usable("builder"), (True, ""))                                                       # testou e passou: volta na hora
 
     def test_testar_conexao_nao_da_ferramentas_e_conta_no_teto(self):
-        res = claude_agent.test_connection()
+        res = claudemotor.test_connection()
         self.assertEqual((res["ok"], res["modelo"]), (True, "claude-sonnet-5-5"))
         a = self.seen()["argv"]
         self.assertEqual(a[a.index("--tools") + 1], ""); self.assertNotIn("--allowedTools", a)

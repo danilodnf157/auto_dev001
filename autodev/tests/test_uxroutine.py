@@ -12,9 +12,12 @@ import time
 import unittest
 from pathlib import Path
 
-from autodev import cli, invariants, planner, priority, probe, uiquality, uxaudit, uxtasks, verify
-from autodev.project import Project, file_cmd
-from autodev.store import Store
+from autodev import cli
+from autodev.core import verify
+from autodev.core.project import file_cmd, Project
+from autodev.core.store import Store
+from autodev.quality import invariants, probe, uiquality, uxaudit, uxtasks
+from autodev.workflow import planner, priority
 
 RUIM = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loja</title></head>
 <body><h1>Loja</h1><button>Comprar agora</button><input type="text" id="q"><label for="q">Busca</label></body></html>"""
@@ -74,7 +77,7 @@ class Geracao(unittest.TestCase):
         self.assertTrue(s and any(f.endswith("index.html") for f in s[0]["files"]))                 # cai na página principal
 
     def test_tarefa_cita_o_requisito_mais_proximo_da_tela(self):
-        from autodev import requirements
+        from autodev.workflow import requirements
         reqs = {"items": [{"id": "R-01", "titulo": "Cadastro de clientes", "cenario": "abrir /clientes.html e cadastrar", "prioridade": "core", "status": "falhou"},
                           {"id": "R-02", "titulo": "Loja: comprar produto", "cenario": "na home, clicar em Comprar", "prioridade": "core", "status": "parcial"}]}
         s = uxtasks.plan(self.p, [F("sem_hover", page="/")], self.store, reqs=reqs)[0]
@@ -149,7 +152,7 @@ class Autoria(unittest.TestCase):
             self.assertIn("[UX]", st.tasks()[0]["goal"])
 
     def test_tester_e_construtor_recebem_orientacao_de_tela(self):
-        from autodev.runner import Runner
+        from autodev.workflow.runner import Runner
         with tempfile.TemporaryDirectory() as t:
             p = mkproject(Path(t))
             cfg = json.loads((p.dir / "autodev.json").read_text()); cfg["product"] = {"type": "web-lite", "serve_cmd": "x", "web_dir": "public"}
@@ -188,7 +191,7 @@ class Autoria(unittest.TestCase):
 
 class Commit(unittest.TestCase):
     def test_bytecode_do_python_nunca_entra_no_commit_da_tarefa(self):
-        from autodev.runner import Runner
+        from autodev.workflow.runner import Runner
         with tempfile.TemporaryDirectory() as t:
             p = mkproject(Path(t)); r = Runner(p)
             (p.dir / "tests/__pycache__").mkdir(); (p.dir / "tests/__pycache__/x.cpython-310.pyc").write_bytes(b"\0\1")
@@ -208,7 +211,7 @@ class Rotina(unittest.TestCase):
         self.assertTrue(any("experiência" in w for w in why))
 
     def test_graves_de_ux_rebaixam_o_requisito(self):
-        from autodev import requirements
+        from autodev.workflow import requirements
         for k in ("sem_indicador_de_espera", "sem_foco_visivel"):
             self.assertIn(k, requirements.GRAVE)
 
@@ -223,7 +226,7 @@ class Rotina(unittest.TestCase):
             self.assertTrue(uxtasks.due(p, st))                                   # N tarefas feitas desde a última
 
     def test_passada_cria_tarefas_registra_evento_e_marca(self):
-        from autodev.runner import Runner
+        from autodev.workflow.runner import Runner
         with tempfile.TemporaryDirectory() as t:
             p = mkproject(Path(t)); r = Runner(p)
             ids = r._ux_pass([F("sem_hover"), F("erro_js")], "teste")

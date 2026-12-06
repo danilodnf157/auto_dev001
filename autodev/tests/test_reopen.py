@@ -12,9 +12,10 @@ import urllib.request
 from pathlib import Path
 
 from autodev.app import server as appserver
+from autodev.tests import uisrc
 
 REPO = Path(__file__).resolve().parents[2]
-UI = (REPO / "autodev" / "app" / "ui.html").read_text()
+UI = uisrc.source()
 
 
 def free_port():

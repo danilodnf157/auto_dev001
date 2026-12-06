@@ -14,12 +14,12 @@ import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from autodev.core.project import Project
 from autodev.app import server as appserver
-from autodev.project import Project
+from autodev.tests import uisrc
 
-UI = Path(appserver.__file__).with_name("ui.html")
-HTML = UI.read_text()
-JS = "\n".join(re.findall(r"<script>(.*?)</script>", HTML, re.S))
+HTML = uisrc.source()
+JS = uisrc.js()
 EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿⬀-⯿←-⇿⏩-⏿＋⬆]")
 
 
@@ -77,7 +77,7 @@ class UiBrowserTest(unittest.TestCase):
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         for n in ("um", "dois"):
             Project.init(root / "projetos" / n)
-        from autodev.store import Store                                # "um": 9 tarefas concluídas + 1 falha, com eventos reais
+        from autodev.core.store import Store                                # "um": 9 tarefas concluídas + 1 falha, com eventos reais
         pu = Project(root / "projetos" / "um"); st = Store(pu.state_dir, pu.name)
         for i in range(1, 11):
             tid = f"T-{i:03d}"; ok = i < 10

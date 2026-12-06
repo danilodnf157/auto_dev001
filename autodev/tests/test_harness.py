@@ -9,8 +9,12 @@ import time
 import unittest
 from pathlib import Path
 
-from autodev import agent, bench, editing, groq_agent, sense_agent, testcheck, verify
-from autodev.agent import AgentResult
+from autodev.core import editing, testcheck, verify
+from autodev.engines import agent
+from autodev.engines.agent import AgentResult
+from autodev.engines.groq import groq_agent
+from autodev.engines.sense import sense_agent
+from autodev.workflow import bench
 
 import test_flow
 from test_flow import IMPL_BAD, IMPL_OK, TEST_OK, writer

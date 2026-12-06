@@ -12,9 +12,14 @@ import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from autodev import claude_agent, deepseekkeys, groqkeys, keyvault, sensekeys
-from autodev.app import server as appserver
 from autodev.tests.test_sensenova import G1, K1 as SENSE_KEY
+from autodev.engines import keyvault
+from autodev.engines.claude import claude_agent
+from autodev.engines.deepseek import deepseekkeys
+from autodev.engines.groq import groqkeys
+from autodev.engines.sense import sensekeys
+from autodev.app import server as appserver
+from autodev.tests import uisrc
 
 DEEP = "sk-" + "0123456789abcdef" * 2
 CLAUDE = "sk-ant-api03-" + "AbCdEfGhIjKlMnOpQrSt" * 2
@@ -120,7 +125,7 @@ class Rota(Base):
                 self.assertNotIn(k, json.dumps(d))
 
     def test_tela_tem_os_botoes(self):
-        ui = (Path(appserver.__file__).parent / "ui.html").read_text()
+        ui = uisrc.source()
         for txt in ("Baixar todas as chaves", "Copiar todas", "Mostrar", "/api/keys/export", "export-keys"):
             self.assertIn(txt, ui)
 

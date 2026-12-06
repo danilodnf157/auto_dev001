@@ -13,8 +13,9 @@ import unittest
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from autodev import invariants, planner, probe, uiquality, visual
-from autodev.project import Project
+from autodev.core.project import Project
+from autodev.quality import invariants, probe, uiquality, visual
+from autodev.workflow import planner
 
 CSS = Path(__file__).resolve().parents[1] / "templates" / "design" / "autodev-ui.css"
 
@@ -136,7 +137,7 @@ class Instalacao(unittest.TestCase):
         self.assertEqual((self.d / "public/autodev-ui.css").read_text(), CSS.read_text())
 
     def test_ensure_instala_sem_gastar_modelo_nem_criar_tarefa(self):
-        from autodev.store import Store
+        from autodev.core.store import Store
         store = Store(self.p.state_dir, self.p.name)
         criadas = invariants.ensure(self.p, store)
         self.assertNotIn("ui", [t.get("origin", "").split(":")[-1] for t in store.tasks()])
@@ -175,7 +176,7 @@ class Diretrizes(unittest.TestCase):
         self.assertLess(len(uiquality.GUIDE), 4200)                            # modelo fraco: curto para ser lido
 
     def test_construtor_recebe_o_guia_so_quando_a_tarefa_mexe_na_interface(self):
-        from autodev.runner import Runner
+        from autodev.workflow.runner import Runner
         d = Path(tempfile.mkdtemp()) / "p"; (d / "public").mkdir(parents=True); (d / "public/index.html").write_text("<html></html>")
         (d / "autodev.json").write_text(json.dumps({"name": "p", "test_cmd": "true", "test_file_cmd": "true", "product": {"type": "web", "serve_cmd": "x", "web_dir": "public"}}))
         subprocess.run(["git", "-C", str(d), "init", "-q"], check=True)
@@ -232,12 +233,12 @@ class Ligacao(unittest.TestCase):
         self.assertIn("ui", cli.KNOWN)
 
     def test_requisito_e_rebaixado_por_overflow_e_controle_cru(self):
-        from autodev import requirements
+        from autodev.workflow import requirements
         self.assertIn("overflow_horizontal", requirements.GRAVE); self.assertIn("controle_cru", requirements.GRAVE)
         self.assertNotIn("controle_cru", requirements.BLOQUEIA_DONE)           # não trava o "pronto" sozinho: rebaixa o requisito afetado
 
     def test_depois_de_integrar_tela_nova_a_base_entra_por_codigo(self):
-        from autodev.runner import Runner
+        from autodev.workflow.runner import Runner
         r = Runner(self.p)
         self.assertTrue(r._touches_ui({"files": ["public/index.html"]})); self.assertFalse(r._touches_ui({"files": ["src/x.py"]}))
         import inspect

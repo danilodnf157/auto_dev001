@@ -1,10 +1,10 @@
-"""A saída do comando de teste chega inteira (autodev/verify.py). Caso real: por pipe o Node cortava em 64 KB ao sair, o resumo se perdia ("0/0 testes")."""
+"""A saída do comando de teste chega inteira (autodev/core/verify.py). Caso real: por pipe o Node cortava em 64 KB ao sair, o resumo se perdia ("0/0 testes")."""
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from autodev import verify
+from autodev.core import verify
 
 # imita o corte: só escreve o resumo se a saída for um arquivo (num pipe, quem chama process.exit perde o fim)
 RUNNER = '''import os, stat, sys

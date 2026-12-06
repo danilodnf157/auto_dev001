@@ -16,7 +16,7 @@ Laço autônomo de desenvolvimento que roda **na sua máquina**. Você descreve 
 6. [Testar o produto de cada projeto](#testar-o-produto-de-cada-projeto) (botão **Rodar produto** e `autodev play`)
 7. [Comandos](#comandos)
 8. [Regras que o código impõe](#regras-que-o-código-impõe)
-9. [Onde ficam as coisas](#onde-ficam-as-coisas)
+9. [Onde ficam as coisas](#onde-ficam-as-coisas) (e a [arquitetura](docs/ARCHITECTURE.md): 7 camadas, mapa de módulos, como estender)
 10. [Publicar a página de download no Netlify](#publicar-a-página-de-download-no-netlify) (inclui [Subir para o GitHub](#subir-para-o-github), link de download automático, variáveis `REPO_URL` e outras)
 11. [Comunidade open source](#comunidade-open-source)
 12. [Gerar esta pasta de novo](#gerar-esta-pasta-de-novo)
@@ -216,14 +216,20 @@ autodev-repo/
   .env.example           variáveis do site (REPO_URL e outras) com explicação
   .github/               modelos de issue e de pull request; testes automáticos; publicação de versões (Release)
   bin/                   autodev (CLI) e autodev-app (um clique)
-  autodev/               o programa (Python, só biblioteca padrão) e seus testes em autodev/tests/
-    app/                 servidor local + painel (ui.html)
+  autodev/               o programa (Python, só biblioteca padrão) e seus testes em autodev/tests/ — 7 camadas, veja docs/ARCHITECTURE.md
+    core/                projeto, store, verificação, edição (não depende de ninguém)
+    engines/             motores de IA (groq/, deepseek/, sense/, claude/), chaves, cotas, custo
+    knowledge/           memória, aprendizado, diagnóstico, contexto
+    quality/             sonda de uso real, auditoria de UX/UI, regras imutáveis
+    workflow/            o laço: planejar, construir, verificar, avaliar; piloto automático
+    delivery/            release, pacotes de download, `autodev play`
+    app/                 servidor local + painel (ui/: index.html, ui.css, js/)
     templates/           widgets de feedback/erros e os modelos desta montagem
   launchers/             Iniciar-AutoDev e Testar-Produtos (.sh e .bat), atalho, LEIA-ME-WINDOWS
   site/                  FONTE da página: início, manual, comunidade, 404, estilo (HTML estático)
   scripts/               build-packages.py (gera os pacotes) e build-site.mjs (monta o site)
   netlify.toml           o que o Netlify roda a cada push
-  docs/                  COMANDOS.txt (referência completa) e AGENTS.md (regras de trabalho)
+  docs/                  COMANDOS.txt (referência completa), AGENTS.md (regras de trabalho) e ARCHITECTURE.md (arquitetura)
 ```
 
 Não há pacote pronto guardado no git: ele seria velho na próxima mudança. `build/` e `dist/` são gerados e ficam fora do git.

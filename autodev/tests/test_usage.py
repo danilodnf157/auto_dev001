@@ -11,7 +11,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from autodev import usage
+from autodev.engines import usage
 from autodev.app import server as appserver
 
 NOW = 1_800_000_000.0
@@ -85,7 +85,7 @@ class UsageApiTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             _os.environ["AUTODEV_HOME"] = str(Path(t) / "home"); usage._cache.update(t=0, v=None, key="")
             import subprocess
-            from autodev.project import Project
+            from autodev.core.project import Project
             root = Path(t) / "root"; (root / "projetos").mkdir(parents=True); subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             p = Project.init(root / "projetos" / "x"); p.state_dir.mkdir(parents=True, exist_ok=True)
             import time as _t

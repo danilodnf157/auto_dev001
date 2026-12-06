@@ -6,9 +6,11 @@ _os.environ.setdefault("AUTODEV_HOME", _tf.mkdtemp(prefix="autodev-test-home-"))
 import unittest
 from pathlib import Path
 
-from autodev import agent, diagnose, planner
-from autodev.app import server as appserver
 from autodev.tests.test_requirements import Base, task
+from autodev.engines import agent
+from autodev.knowledge import diagnose
+from autodev.workflow import planner
+from autodev.app import server as appserver
 
 
 class DiagnoseTest(unittest.TestCase):

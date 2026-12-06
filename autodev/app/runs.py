@@ -1,0 +1,167 @@
+"""CONTROLE DO TRABALHADOR de cada projeto: estado, iniciar, parar, reiniciar (carrega código novo), refazer tarefa e resolver pendência. O trabalhador é um processo próprio (sessão separada): parar o app não o mata."""
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+from typing import Any, Dict, Optional
+
+from autodev.core.project import Project, ProjectError, worker_is_repo_safe
+from autodev.core.store import Store
+from autodev.engines import runopts
+from autodev.knowledge import diagnose
+from autodev.workflow import suggestions, supervisor
+from autodev.app import common
+from autodev.app.common import PKG_PARENT
+
+
+class RunControl:
+    def runner(self, p: Project) -> Dict[str, Any]:
+        f = p.state_dir / "app_run.json"
+        info = json.loads(f.read_text()) if f.exists() else {}
+        pr = self.procs.get(p.name)
+        if pr is not None and pr.poll() is not None:      # colhe o zumbi: processo filho terminou
+            info["exit"] = pr.returncode
+            self.procs.pop(p.name, None)
+            info["pid"] = None
+        running = common._alive(info.get("pid")) and (pr is None or pr.poll() is None)
+        if not running and info.get("pid") and info["pid"] not in self.notified and info.get("started") and time.time() - info["started"] > 5:
+            self.notified.add(info["pid"])
+            self._notify(p, info)
+        return {"running": running, "pid": info.get("pid") if running else None, "since": info.get("started"),
+                "cmd": info.get("cmd"), "lastExit": info.get("exit")}
+
+    def _notify(self, p: Project, info: Dict[str, Any]) -> None:
+        """Avisa no desktop quando o trabalho termina (você não precisa ficar olhando a tela)."""
+        try:
+            c = Store(p.state_dir, p.name).counts()
+            bad = c.get("failed", 0)
+            msg = f"{c.get('done', 0)} concluída(s)" + (f", {bad} falhou(aram) — veja a caixa-preta" if bad else "") + (f", {c.get('pending', 0)} na fila" if c.get("pending") else "")
+            subprocess.Popen(["notify-send", "-u", "critical" if bad else "normal", f"AutoDev · {p.name} terminou", msg],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+
+    def start(self, name: str, idea: Optional[str] = None, by_pilot: bool = False) -> Dict[str, Any]:
+        p = self.project(name)
+        if self.runner(p)["running"]:
+            return {"ok": False, "erro": "já está trabalhando"}
+        if not by_pilot:
+            supervisor.resume(p.state_dir)                # o dono mandou iniciar: o piloto volta e o disjuntor zera
+        for other, od in self.projects().items():          # duas pastas do mesmo repositório disputariam o mesmo git
+            try:
+                op = Project(od)
+                if other != name and op.repo == p.repo:
+                    r = self.runner(op)
+                    if r["running"] and not worker_is_repo_safe(op.state_dir, r["pid"]):   # trabalhador antigo: não serializa o git
+                        return {"ok": False, "erro": f"a pasta '{other}' (mesmo repositório git) está trabalhando com uma versão que não protege o git em paralelo; espere ou pare ela primeiro"}
+            except ProjectError:
+                pass
+        store = Store(p.state_dir, p.name)
+        if idea:
+            with (p.state_dir / "ideas.jsonl").open("a") as f:
+                f.write(json.dumps({"t": time.time(), "text": idea}, ensure_ascii=False) + "\n")
+            args = ["do", idea]
+        elif (p.state_dir / "goal.txt").exists():
+            args = ["do", "--no-plan"]          # continua a fila e AVALIA se a ideia foi atendida
+        elif store.ready() or store.tasks():
+            args = ["run"]
+        else:
+            return {"ok": False, "erro": "nada para fazer: escreva uma ideia"}
+        if args[0] == "do":
+            args += ["--rounds", "12"]                       # pedido grande: muitas rodadas avaliar→fechar lacunas (o teto real é turnos/horas)
+        args += runopts.budget_args()                         # teto generoso (250 turnos/6 h) ou, se o dono pediu, sem teto até a cota acabar
+        cmd = [sys.executable, "-m", "autodev.cli", "-C", str(p.dir), *args]
+        p.state_dir.mkdir(parents=True, exist_ok=True)
+        log = open(p.state_dir / "runner.log", "a", buffering=1)
+        log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} $ {' '.join(cmd[2:])[:200]} ===\n")
+        env = {**os.environ, "PYTHONPATH": f"{PKG_PARENT}:{os.environ.get('PYTHONPATH', '')}", "PYTHONUNBUFFERED": "1"}
+        pr = subprocess.Popen(cmd, cwd=str(p.dir), stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+        log.close()   # o filho já tem a sua cópia do descritor
+        self.procs[p.name] = pr
+        (p.state_dir / "app_run.json").write_text(json.dumps({"pid": pr.pid, "started": time.time(), "cmd": " ".join(args)[:300]}))
+        store.event("app_start", comando=" ".join(args)[:120], pid=pr.pid)
+        return {"ok": True, "pid": pr.pid}
+
+    def _kill(self, pid: int) -> None:
+        os.kill(pid, signal.SIGTERM)
+
+        def hard():
+            time.sleep(10)
+            if common._alive(pid):
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+        threading.Thread(target=hard, daemon=True).start()
+
+    def stop(self, name: str) -> Dict[str, Any]:
+        """Parar é decisão do DONO: pausa o piloto automático para ele não brigar (Iniciar/Reiniciar o religa)."""
+        p = self.project(name)
+        supervisor.pause(p.state_dir, "parado por você")
+        r = self.runner(p)
+        if not r["running"]:
+            return {"ok": True, "obs": "já estava parado"}
+        pid = r["pid"]
+        Store(p.state_dir, p.name).event("app_stop", pid=pid)
+        self._kill(pid)
+        return {"ok": True}
+
+    def restart(self, name: str, by_pilot: bool = False, wait: float = 25.0) -> Dict[str, Any]:
+        """Reinicia o trabalhador (para carregar código novo, destravar ou recomeçar limpo): para, espera sair e inicia de novo.
+        O estado das tarefas fica salvo; a que estava rodando volta para a fila. Não pausa o piloto."""
+        p = self.project(name)
+        r = self.runner(p)
+        if r["running"]:
+            Store(p.state_dir, p.name).event("app_restart", pid=r["pid"], por="piloto" if by_pilot else "dono")
+            self._kill(r["pid"])
+            end = time.time() + wait
+            while time.time() < end and common._alive(r["pid"]):
+                time.sleep(0.5)
+            if common._alive(r["pid"]):
+                return {"ok": False, "erro": "o trabalhador não saiu a tempo; tente de novo"}
+        return self.start(name, by_pilot=by_pilot)
+
+    def retry(self, name: str, tid: str, note: str) -> Dict[str, Any]:
+        p = self.project(name)
+        if self.runner(p)["running"]:
+            return {"ok": False, "erro": "pare o trabalho antes de reabrir uma tarefa"}
+        store = Store(p.state_dir, p.name)
+        t = store.get(tid)
+        if not t:
+            return {"ok": False, "erro": "tarefa não existe"}
+        goal = t.get("goal", "")
+        if note.strip():
+            goal += f"\n\nORIENTAÇÃO DO USUÁRIO (vale mais que o resto): {note.strip()[:1500]}"
+        store.update(tid, status="pending", attempts=0, error=None, replans=0, goal=goal)
+        store.event("retry", task=tid, nota=note.strip()[:120])
+        return {"ok": True}
+
+    def resolve(self, name: str, by_pilot: bool = False) -> Dict[str, Any]:
+        """'Resolver sozinho': reabre TODAS as tarefas falhas (com a triagem e a memória atuais) e retoma o trabalho. Só o que depende de
+        decisão de produto fica esperando você."""
+        p = self.project(name)
+        if self.runner(p)["running"]:
+            return {"ok": False, "erro": "já está trabalhando"}
+        store = Store(p.state_dir, p.name)
+        ids = []
+        for t in store.tasks():
+            if t["status"] == "failed" and not diagnose.diagnose(t)["precisa_de_voce"]:
+                store.update(t["id"], status="pending", attempts=0, replans=0, error=None, revives=0)
+                ids.append(t["id"])
+        for s in suggestions.load(p):
+            if s["status"] == "erro":
+                suggestions.retry(p, s["id"])
+        (p.state_dir / "needs.json").unlink(missing_ok=True)
+        store.event("resolver_sozinho", tarefas=",".join(ids))
+        res = self.start(name, by_pilot=by_pilot)
+        return {**res, "reabertas": ids}
+
+    # ---------- controlar o processo de trabalho ----------
+    def event(self, name: str, kind: str, **f: Any) -> None:
+        p = self.project(name)
+        Store(p.state_dir, p.name).event(kind, **f)

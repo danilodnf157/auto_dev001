@@ -19,8 +19,8 @@ Procure antes nas issues abertas para não duplicar. Para algo grande, **abra um
 - **Windows nativo** (hoje só via WSL2: o código usa `fcntl`, `killpg`, `xdg-open`, `notify-send`).
 - **macOS** (nunca foi testado).
 - **Feedback automático para produtos Python e só-HTML** (hoje o widget e o servidor de feedback são Node: `autodev/templates/feedback/`).
-- **Novos motores de IA** (veja `autodev/groq_agent.py`, `deepseek_agent.py`, `sense_agent.py`: o laço de ferramentas é `groq_agent.run_loop`).
-- **Mais testes** do painel (`autodev/app/ui.html`) e dos lançadores.
+- **Novos motores de IA** (veja `autodev/engines/groq/groq_agent.py`, `deepseek_agent.py`, `sense_agent.py`: o laço de ferramentas é `groq_agent.run_loop`).
+- **Mais testes** do painel (`autodev/app/ui/`) e dos lançadores.
 
 ## Preparar o ambiente
 

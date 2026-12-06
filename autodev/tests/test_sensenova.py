@@ -13,10 +13,12 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from autodev import agent, groqkeys, runopts, sense_agent, sensekeys
-from autodev.agent import AgentResult
-from autodev.project import Project
-from autodev.runner import Runner
+from autodev.core.project import Project
+from autodev.engines import agent, runopts
+from autodev.engines.agent import AgentResult
+from autodev.engines.groq import groqbrain, groqkeys
+from autodev.engines.sense import sense_agent, sensekeys
+from autodev.workflow.runner import Runner
 
 K1, K2, K3 = ("sk-" + c * 30 for c in "ABC")
 G1 = "gsk_" + "G" * 24
@@ -174,7 +176,7 @@ class ChainTest(Base):
 
     def test_reserva_entra_depois_do_gemini_e_antes_do_groq(self):
         sensekeys.add_keys(K1); groqkeys.add_keys(G1); groqkeys.set_options(enabled=True)
-        c = groqkeys.adjust_chain(list(self.BASE)); c = sensekeys.adjust_chain(c)
+        c = groqbrain.adjust_chain(list(self.BASE)); c = sensekeys.adjust_chain(c)
         self.assertEqual(c, self.BASE + ["sense:sensenova-6.8-flash", "groq:openai/gpt-oss-120b"])
         self.assertEqual(sensekeys.adjust_chain(c), c)                                # idempotente
 
@@ -182,7 +184,7 @@ class ChainTest(Base):
         sensekeys.add_keys(K1)
         self.assertEqual(sensekeys.adjust_chain(list(self.BASE)), self.BASE + ["sense:sensenova-6.8-flash"])
         sensekeys.set_options(enabled=False); groqkeys.add_keys(G1); groqkeys.set_options(enabled=True)
-        self.assertEqual(groqkeys.adjust_chain(list(self.BASE)), self.BASE + ["groq:openai/gpt-oss-120b"])
+        self.assertEqual(groqbrain.adjust_chain(list(self.BASE)), self.BASE + ["groq:openai/gpt-oss-120b"])
 
     def test_modo_principal_vai_na_frente_so_nas_primeiras_tentativas_de_fase_elegivel(self):
         sensekeys.add_keys(K1); sensekeys.set_options(use="primary")
@@ -199,7 +201,7 @@ class ChainTest(Base):
         agent.set_context(phase="builder", attempt=1)
         fronts = []
         for _ in range(4):
-            c = sensekeys.adjust_chain(groqkeys.adjust_chain(list(self.BASE))); fronts.append(c[0].split(":")[0]); time.sleep(0.01)
+            c = sensekeys.adjust_chain(groqbrain.adjust_chain(list(self.BASE))); fronts.append(c[0].split(":")[0]); time.sleep(0.01)
         self.assertEqual(set(fronts[:2]), {"sense", "groq"}); self.assertEqual(fronts[0], fronts[2])                  # alternam, sem um monopolizar
 
     def test_model_chain_inclui_sensenova_e_a_politica_cai_para_ele_quando_a_cota_do_gemini_acaba(self):

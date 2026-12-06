@@ -10,10 +10,13 @@ import time
 import unittest
 from pathlib import Path
 
-from autodev import agent, claudemotor, groqkeys, pings, sensekeys, usage
-from autodev.project import Project
-from autodev.store import Store
 from autodev.tests.test_sensenova import Base as SenseBase, K1, K2
+from autodev.core.project import Project
+from autodev.core.store import Store
+from autodev.engines import agent, pings, usage
+from autodev.engines.claude import claudemotor
+from autodev.engines.groq import groqkeys
+from autodev.engines.sense import sensekeys
 
 FAKE_AGY = r'''#!/usr/bin/env python3
 import sys, json, time

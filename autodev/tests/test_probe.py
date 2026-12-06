@@ -11,8 +11,8 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from autodev import invariants, probe
-from autodev.project import Project
+from autodev.core.project import Project
+from autodev.quality import invariants, probe
 
 ROOT = Path(__file__).resolve().parents[2]
 WIDGET = ROOT / "autodev" / "templates" / "errors" / "autodev-errors.js"
@@ -210,7 +210,7 @@ class ErrorsInvariantTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_violacao_cria_tarefa_com_fixtures_e_contrato_protegido(self):
-        from autodev.store import Store
+        from autodev.core.store import Store
         p = make_web_project(self.t, {"index.html": "<html><body>oi</body></html>"})
         self.assertTrue(any("ausente" in e for e in invariants.errors_check(p)))
         self.assertIn("errors", invariants.violations(p))

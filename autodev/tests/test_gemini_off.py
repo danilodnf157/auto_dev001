@@ -9,11 +9,14 @@ import time
 import unittest
 from pathlib import Path
 
-from autodev import agent, claudemotor, deepseekkeys, runopts, sensekeys
+from autodev.core.project import Project
+from autodev.core.store import Store
+from autodev.engines import agent, runopts
+from autodev.engines.claude import claudemotor
+from autodev.engines.deepseek import deepseekkeys
+from autodev.engines.sense import sensekeys
+from autodev.workflow.runner import Runner
 from autodev.app import server as appserver
-from autodev.project import Project
-from autodev.runner import Runner
-from autodev.store import Store
 
 DS = "sk-" + "d" * 32
 SENSE = "sk-" + "S9x" * 16

@@ -1,4 +1,4 @@
-"""Claude como motor opcional: desligado = zero Claude; ligado = só onde rende, com teto diário medido e saída por desempenho (autodev/claudemotor.py).
+"""Claude como motor opcional: desligado = zero Claude; ligado = só onde rende, com teto diário medido e saída por desempenho (autodev/engines/claude/claudemotor.py).
 Nenhum token gasto: `agent.run`/`call_agy` falsos."""
 import os as _os, tempfile as _tf
 _os.environ.setdefault("AUTODEV_HOME", _tf.mkdtemp(prefix="autodev-test-home-"))
@@ -8,11 +8,13 @@ import time
 import unittest
 from pathlib import Path
 
-from autodev import agent, claude_agent, claudemotor, groqbrain
-from autodev.agent import AgentResult
-from autodev.runner import Runner
 from autodev.tests import test_flow
 from autodev.tests.test_groqbrain import FlowBase
+from autodev.engines import agent
+from autodev.engines.agent import AgentResult
+from autodev.engines.claude import claude_agent, claudemotor
+from autodev.engines.groq import groqbrain
+from autodev.workflow.runner import Runner
 
 CFG_BUILD = ["gemini-3.8-flash-high", "gemini-4-neon-high", "claude-sonnet-5-5-high"]      # o padrão do projeto
 

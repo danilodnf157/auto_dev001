@@ -7,10 +7,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autodev import agent, planner
-from autodev.agent import AgentResult
-from autodev.project import Project
-from autodev.runner import Runner
+from autodev.core.project import Project
+from autodev.engines import agent
+from autodev.engines.agent import AgentResult
+from autodev.workflow import planner
+from autodev.workflow.runner import Runner
 
 RESUMO = ("# Calculadora\n\n## O que é\nBiblioteca Python minúscula com a função add(a, b) que soma dois números e é usada por quem precisa "
           "de aritmética simples dentro de outros scripts do projeto.\n\n## Como rodar e testar\n`PYTHONPATH=. python3 -m unittest discover -s tests`\n\n"

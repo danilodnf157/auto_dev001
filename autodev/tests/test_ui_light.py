@@ -15,10 +15,11 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from autodev.app import server as appserver
-from autodev.project import Project
-from autodev.store import Store
 from autodev.tests.test_ui import SKIP
+from autodev.core.project import Project
+from autodev.core.store import Store
+from autodev.app import server as appserver
+from autodev.tests import uisrc
 
 LONGO = "criterio muito longo " * 50
 
@@ -54,7 +55,7 @@ class Served(unittest.TestCase):
 
 class AnimationTest(unittest.TestCase):
     def test_o_que_gira_ou_pisca_sem_fim_anda_em_passos_e_o_decorativo_fica_parado(self):
-        css = Path(appserver.__file__).with_name("ui.html").read_text()
+        css = uisrc.css()
         loops = re.findall(r"animation:(?!none)([^;}!]*infinite)", css)
         lisas = [a for a in loops if "steps(" not in a and not a.startswith("shimmer")]     # shimmer só existe enquanto carrega
         self.assertTrue(loops); self.assertEqual(lisas, [])                               # a 60 quadros/s a tela parada gastava quase um núcleo

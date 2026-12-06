@@ -7,8 +7,9 @@ import unittest
 from pathlib import Path
 
 from autodev.tests.test_ui_light import SKIP, Served
+from autodev.tests import uisrc
 
-HTML = (Path(__file__).resolve().parents[1] / "app" / "ui.html").read_text(encoding="utf-8")
+HTML = uisrc.source()
 
 
 class PanelMarkupTest(unittest.TestCase):

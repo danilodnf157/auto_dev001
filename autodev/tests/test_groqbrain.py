@@ -9,14 +9,15 @@ import time
 import unittest
 from pathlib import Path
 
-from autodev import agent, groq_agent, groqbrain, groqkeys
-from autodev.agent import AgentResult
-from autodev.context import build_pack
-from autodev.project import Project
-from autodev.runner import Runner
-from autodev.store import Store
-from autodev.tests.test_groq import Base, KA, KB, KC
 from autodev.tests import test_flow
+from autodev.tests.test_groq import Base, KA, KB, KC
+from autodev.core.project import Project
+from autodev.core.store import Store
+from autodev.engines import agent
+from autodev.engines.agent import AgentResult
+from autodev.engines.groq import groq_agent, groqbrain, groqkeys
+from autodev.knowledge.context import build_pack
+from autodev.workflow.runner import Runner
 
 M1, M2, M3 = groqkeys.DEFAULT_MODELS
 
@@ -148,7 +149,7 @@ class LedgerTest(Base):
         self.assertEqual((groqbrain.front_capacity(), groqbrain.front_capable()), (8000, False))
         self.assertEqual(groqbrain.route_hint("builder", 1), {"groq_first": False, "budget_chars": None})
         self.assertEqual(groqbrain.route_hint("tester", 1)["groq_first"], False)
-        v = groqkeys.view(); self.assertEqual((v["tpm_max"], v["na_frente"]), (8000, False))
+        v = groqbrain.view(); self.assertEqual((v["tpm_max"], v["na_frente"]), (8000, False))
         for m in groqkeys.DEFAULT_MODELS: groqkeys.learn_limit(ks[0], m, 30000)      # um plano maior: volta a ir na frente
         self.assertTrue(groqbrain.route_hint("builder", 1)["groq_first"])
 

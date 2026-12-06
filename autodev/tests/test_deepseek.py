@@ -14,8 +14,11 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from autodev import agent, deepseek_agent, deepseekkeys, groqkeys, modelmem, runopts, sensekeys
-from autodev.tests.test_sensenova import K1 as SENSE_KEY, G1
+from autodev.tests.test_sensenova import G1, K1 as SENSE_KEY
+from autodev.engines import agent, modelmem, runopts
+from autodev.engines.deepseek import deepseek_agent, deepseekkeys
+from autodev.engines.groq import groqkeys
+from autodev.engines.sense import sensekeys
 
 D1 = "sk-" + "0123456789abcdef" * 2
 D2 = "sk-" + "fedcba9876543210" * 2
@@ -322,15 +325,15 @@ class AppTest(Base):
 class RunnerIntegrationTest(Base):
     def setUp(self):
         super().setUp()
-        from autodev.project import Project
+        from autodev.core.project import Project
         self.p = Project.init(Path(self.tmp.name) / "proj"); self._run = agent.run
 
     def tearDown(self):
         agent.run = self._run; super().tearDown()
 
     def test_dolar_da_tarefa_acumula_na_tela_e_o_veredito_entra_na_memoria(self):
-        from autodev.runner import Runner
-        from autodev.agent import AgentResult
+        from autodev.workflow.runner import Runner
+        from autodev.engines.agent import AgentResult
         r = Runner(self.p, log=lambda *_: None, max_turns=50)
         r.store.set_active(task="T-001", phase="builder", model="gemini-3.8-flash-high", attempt=1)
         snaps = []
@@ -351,7 +354,7 @@ class RunnerIntegrationTest(Base):
         self.assertEqual(m["m"]["deepseek:deepseek-flash"]["builder"]["usd"], [0.03])
 
     def test_escada_do_runner_usa_a_memoria_e_junta_degraus_que_viram_o_mesmo_modelo(self):
-        from autodev.runner import Runner
+        from autodev.workflow.runner import Runner
         runopts.set_gemini(False); deepseekkeys.add_keys(D1)
         r = Runner(self.p, log=lambda *_: None, max_turns=50)
         t = {"id": "T-007", "files": ["src/x.js"]}
@@ -362,8 +365,8 @@ class RunnerIntegrationTest(Base):
         self.assertEqual(r._cls["T-007"], "builder:.js")
 
     def test_planejar_tambem_mostra_o_modelo_real_e_o_custo(self):
-        from autodev import planner
-        from autodev.store import Store
+        from autodev.workflow import planner
+        from autodev.core.store import Store
         st = Store(self.p.state_dir, self.p.name); st.set_active(task=None, phase="plan_turn", model="gemini-4-neon-high"); cb = planner._live_cb(st, "gemini-4-neon-high")
         self.assertEqual(st.active["model_live"], "gemini-4-neon-high")
         cb({"tipo": "pensamento", "resumo": "x", "modelo": "deepseek:deepseek-v4-pro", "tokens": 500, "custo": 0.02})
@@ -393,7 +396,7 @@ class SmallWorkTest(Base):
             self.ctx(ph, chars=30000); self.assertEqual(agent.model_chain("gemini-3.8-flash-high")[0], "sense:sensenova-6.8-flash", ph)
 
     def test_livro_razao_ruim_tira_o_sensenova_da_frente(self):
-        from autodev import groqbrain
+        from autodev.engines.groq import groqbrain
         for _ in range(8):
             groqbrain.record("destilar_turn", "sense", False)
         self.ctx("destilar_turn"); self.assertEqual(agent.model_chain("gemini-4-neon-high")[0], "deepseek:deepseek-flash")
@@ -426,7 +429,7 @@ class SmallWorkTest(Base):
 
 class CreditsTest(Base):
     def test_painel_traz_deepseek_em_destaque_com_saldo_gasto_e_dias(self):
-        from autodev import credits
+        from autodev.engines import credits
         deepseekkeys.add_keys(D1); kid = self.kid(D1); deepseekkeys.set_balance(kid, 1.5)
         deepseekkeys.note_ok(kid, "deepseek-flash", {"prompt_cache_hit_tokens": 800, "prompt_cache_miss_tokens": 200, "completion_tokens": 200})
         c = credits.summary(); r = c["linhas"][0]
@@ -435,11 +438,11 @@ class CreditsTest(Base):
         deepseekkeys.mark_broke(kid, "402"); self.assertEqual(credits.summary()["linhas"][0]["estado"], "sem")
 
     def test_sensenova_sem_recusa_nao_inventa_limite_e_gemini_desligado_some(self):
-        from autodev import credits
+        from autodev.engines import credits
         sensekeys.add_keys(SENSE_KEY); sensekeys.note_ok(sensekeys.key_id(SENSE_KEY), "sensenova-6.8-flash", 1_800_000)
         runopts.set_gemini(False)
         import json as _j
-        from autodev import pings
+        from autodev.engines import pings
         pings.record("gemini-4-neon-high", {"ok": False, "status": "quota", "reset_s": 500000, "t": time.time()})
         rows = {x["id"]: x for x in credits.summary()["linhas"]}
         self.assertIn("1,8M em 5 h", rows["sense"]["detalhe"]); self.assertIn("limite real desconhecido", rows["sense"]["detalhe"])
@@ -453,10 +456,11 @@ class CreditsTest(Base):
 
 class PlannerVerdictTest(Base):
     def test_validador_alimenta_o_livro_razao_e_a_memoria_de_acertos(self):
-        from autodev import groqbrain, planner
-        from autodev.agent import AgentResult
-        from autodev.project import Project
-        from autodev.store import Store
+        from autodev.engines.groq import groqbrain
+        from autodev.workflow import planner
+        from autodev.engines.agent import AgentResult
+        from autodev.core.project import Project
+        from autodev.core.store import Store
         p = Project.init(Path(self.tmp.name) / "proj"); st = Store(p.state_dir, p.name)
 
         class A:
@@ -471,7 +475,7 @@ class PlannerVerdictTest(Base):
 
 class WrapUpTest(Base):
     def test_perto_do_tempo_o_modelo_e_mandado_entregar_o_que_ja_apurou(self):
-        from autodev import groq_agent
+        from autodev.engines.groq import groq_agent
         seen = []
 
         def chat(messages, pool, deadline, emit):
@@ -487,10 +491,10 @@ class WrapUpTest(Base):
         self.assertFalse(any("O tempo está acabando" in u for u in seen[0]))                           # com tempo de sobra, nada muda
 
     def test_avaliacao_tem_o_dobro_do_tempo_dos_demais_turnos_do_planejador(self):
-        from autodev import planner
-        from autodev.agent import AgentResult
-        from autodev.project import Project
-        from autodev.store import Store
+        from autodev.workflow import planner
+        from autodev.engines.agent import AgentResult
+        from autodev.core.project import Project
+        from autodev.core.store import Store
         p = Project.init(Path(self.tmp.name) / "proj"); st = Store(p.state_dir, p.name); got = {}
 
         class A:
@@ -502,7 +506,7 @@ class WrapUpTest(Base):
 
 class TopupTest(Base):
     def test_recarga_e_reconhecida_no_proximo_minuto_e_aparece_no_painel(self):
-        from autodev import credits
+        from autodev.engines import credits
         deepseekkeys.add_keys(D1); kid = self.kid(D1); deepseekkeys.set_balance(kid, 1.0, now=time.time() - 120)
         self.fake.balance[D1] = "3.00"                                                                   # o dono recarregou na plataforma
         out = deepseekkeys.refresh_balances()                                                            # conferência periódica (a última tem >55 s)
@@ -539,7 +543,7 @@ class SpendControlTest(Base):
         self.assertEqual(self.chain("plan_turn"), "deepseek:deepseek-flash")                                              # outra fase, sem amostra: padrão
 
     def test_orcamento_por_chamada_manda_fechar_aos_80_e_corta_aos_125(self):
-        from autodev import groq_agent
+        from autodev.engines.groq import groq_agent
         seen = []; n = [0]
 
         def chat(messages, pool, deadline, emit):
@@ -570,12 +574,12 @@ class MaskingTest(unittest.TestCase):
     def tool(self, m): return [x["content"] for x in m if x["role"] == "tool"]
 
     def test_abaixo_do_limite_nada_muda_e_o_cache_fica_intacto(self):
-        from autodev import groq_agent
+        from autodev.engines.groq import groq_agent
         m = self.msgs(30); before = json.dumps(m)
         self.assertFalse(groq_agent._trim(m, 100_000)); self.assertEqual(json.dumps(m), before)
 
     def test_estourou_mascara_as_antigas_em_lote_ate_60_porcento_e_poupa_as_10_ultimas(self):
-        from autodev import groq_agent
+        from autodev.engines.groq import groq_agent
         m = self.msgs(30)                                                                              # 30 observações de 1000 = 30.000 caracteres
         self.assertTrue(groq_agent._trim(m, 25_000))
         t = self.tool(m); masked = [c for c in t if c.startswith("[saída antiga")]
@@ -586,12 +590,12 @@ class MaskingTest(unittest.TestCase):
         self.assertEqual([x["tool_call_id"] for x in m if x["role"] == "tool"], [f"c{i}" for i in range(30)])    # estrutura de chamadas preservada
 
     def test_nunca_mexe_nas_10_ultimas_mesmo_que_estoure(self):
-        from autodev import groq_agent
+        from autodev.engines.groq import groq_agent
         m = self.msgs(10, 5000); groq_agent._trim(m, 1000)
         self.assertEqual(self.tool(m), ["x" * 5000] * 10)
 
     def test_arquivo_grande_sem_recorte_devolve_o_comeco_e_ensina_a_ler_o_resto(self):
-        from autodev import groq_agent
+        from autodev.engines.groq import groq_agent
         d = Path(tempfile.mkdtemp()); (d / "g.txt").write_text("\n".join(f"l{i}" for i in range(1000)))
         out = groq_agent.run_tool(d, "read_file", {"path": "g.txt"})
         self.assertIn("l399", out); self.assertNotIn("l400\n", out + "\n"); self.assertIn("arquivo com 1000 linhas; mostrei 1-400", out)
@@ -603,15 +607,15 @@ class DedupeTest(Base):
     """Feedback repetido não gera a mesma correção de novo (antes: 'Servir estáticos de Buffer' 4 vezes, cada uma custando dinheiro)."""
     def setUp(self):
         super().setUp()
-        from autodev.project import Project
-        from autodev.store import Store
+        from autodev.core.project import Project
+        from autodev.core.store import Store
         self.p = Project.init(Path(self.tmp.name) / "proj"); self.st = Store(self.p.state_dir, self.p.name)
 
     def task(self, key, title, files=("src/a.js",), test="tests/a.test.js", deps=()):
         return {"key": key, "title": title, "goal": "g", "files": list(files), "test_file": test, "spec": ["a", "b", "c"], "depends_on": list(deps)}
 
     def test_titulos_muito_parecidos_viram_uma_tarefa_so_e_a_origem_soma(self):
-        from autodev import planner
+        from autodev.workflow import planner
         planner.enqueue(self.st, [self.task("a", "Servir estáticos de Buffer em memória com Content-Length, ETag, 304, HEAD e gzip", test="tests/t1.js")], "plan:fb1", dedupe=True)
         m = planner.enqueue(self.st, [self.task("b", "Servir estáticos de Buffer atômico com Content-Length, ETag, 304 e HEAD seguro", test="tests/t2.js")], "plan:fb2", dedupe=True)
         self.assertEqual(len(self.st.tasks()), 1); self.assertEqual(m["b"], "T-001")
@@ -619,12 +623,12 @@ class DedupeTest(Base):
         self.assertTrue(any(e.get("kind") == "tarefa_duplicada" for e in map(json.loads, (self.st.dir / "events.jsonl").read_text().splitlines())))
 
     def test_mesmo_arquivo_de_teste_e_duplicata_mesmo_com_titulo_diferente(self):
-        from autodev import planner
+        from autodev.workflow import planner
         planner.enqueue(self.st, [self.task("a", "Consertar o carregamento", test="tests/boot.test.js")], "o", dedupe=True)
         planner.enqueue(self.st, [self.task("b", "Algo totalmente outro", test="tests/boot.test.js")], "o", dedupe=True); self.assertEqual(len(self.st.tasks()), 1)
 
     def test_tarefas_diferentes_nao_sao_fundidas_e_dependencias_seguem_a_existente(self):
-        from autodev import planner
+        from autodev.workflow import planner
         planner.enqueue(self.st, [self.task("a", "Servir estáticos de Buffer com ETag", test="tests/t1.js")], "o", dedupe=True)
         m = planner.enqueue(self.st, [self.task("b", "Servir estáticos de Buffer com ETag e 304", test="tests/t2.js"),
                                       self.task("c", "Pré-carregar three.js no boot do jogo", files=("src/boot.js",), test="tests/t3.js", deps=["b"])], "o", dedupe=True)
@@ -632,7 +636,7 @@ class DedupeTest(Base):
         self.assertEqual(self.st.get(m["c"])["depends_on"], ["T-001"])                                       # c depende da tarefa que já existia
 
     def test_tarefa_concluida_ou_triagem_nao_conta_como_duplicata(self):
-        from autodev import planner
+        from autodev.workflow import planner
         planner.enqueue(self.st, [self.task("a", "Servir estáticos de Buffer com ETag")], "o", dedupe=True); self.st.update("T-001", status="done")
         planner.enqueue(self.st, [self.task("b", "Servir estáticos de Buffer com ETag", test="tests/other.js")], "o", dedupe=True); self.assertEqual(len(self.st.tasks()), 2)
         planner.enqueue(self.st, [self.task("c", "Servir estáticos de Buffer com ETag", test="tests/third.js")], "triage:T-002")           # sem dedupe (replanejamento)

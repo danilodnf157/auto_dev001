@@ -10,8 +10,8 @@ import unittest
 import urllib.request
 from pathlib import Path
 
-from autodev import invariants, visual
-from autodev.project import Project, detect_product
+from autodev.core.project import detect_product, Project
+from autodev.quality import invariants, visual
 
 PY_SERVER = '''import os, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer

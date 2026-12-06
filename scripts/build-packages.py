@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT))
-from autodev import packaging  # noqa: E402
+from autodev.delivery import packaging  # noqa: E402
 
 meta = packaging.build(ROOT, ROOT / "build" / "packages")
 print("ok: pacotes da versão %s em build/packages/" % meta["version"])

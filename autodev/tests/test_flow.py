@@ -8,10 +8,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autodev import agent, planner
-from autodev.agent import AgentResult
-from autodev.project import Project
-from autodev.runner import Runner
+from autodev.core.project import Project
+from autodev.engines import agent
+from autodev.engines.agent import AgentResult
+from autodev.workflow import planner
+from autodev.workflow.runner import Runner
 
 TEST_OK = '''import unittest
 from src.calc import add
@@ -154,7 +155,7 @@ class FlowTest(unittest.TestCase):
         self.assertGreaterEqual(len(errs), 2)
 
     def test_ultima_suite_medida_sobrevive_a_outro_processo(self):
-        from autodev.store import Store
+        from autodev.core.store import Store
         r = self.runner([("TESTER", writer({"tests/test_calc.py": TEST_OK})), ("BUILDER", writer({"src/calc.py": IMPL_OK}))])
         r.run()
         fresh = Store(self.p.state_dir, self.p.name)
@@ -175,7 +176,7 @@ if __name__ == "__main__":
 
 class ResearchGlobTest(unittest.TestCase):
     def test_planner_recusa_output_com_curinga_ou_texto_livre(self):
-        from autodev import planner
+        from autodev.workflow import planner
         base = {"title": "x", "goal": "y", "kind": "research", "spec": ["a"]}
         for bad in ("assets/models/*.glb", "assets/<nome>.glb", "assets/models/ (um arquivo .glb)"):
             errs = planner.validate_task({**base, "outputs": [bad]}, ["tests"])

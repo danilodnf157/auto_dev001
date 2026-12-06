@@ -1,0 +1,286 @@
+"""CONSTRUIR uma tarefa: prompts do testador e do construtor, a escada de modelos, a checagem por código do que foi construído e o reparo."""
+from __future__ import annotations
+
+import os
+import re
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from autodev.core import testcheck, verify
+from autodev.core.project import file_cmd, git
+from autodev.engines import agent, modelmem
+from autodev.engines.claude import claudemotor
+from autodev.engines.deepseek import deepseekkeys
+from autodev.engines.groq import groqbrain
+from autodev.knowledge.context import build_pack
+from autodev.quality import uiquality, uxtasks
+from autodev.workflow import feedback
+
+
+class Builder:
+    # ---------- BUILD: teste primeiro, depois implementação ----------
+    def _models(self, key: str, task: Optional[Dict[str, Any]] = None) -> List[str]:
+        if task and task.get("models"):          # a tarefa pode fixar seus próprios modelos
+            return claudemotor.ladder(list(task["models"]), key, pinned=True)
+        m = self.p.cfg["models"].get(key) or self.p.cfg["models"]["build"]
+        ladder = claudemotor.ladder(m if isinstance(m, list) else [m], key)       # Claude: fora (padrão) ou 2º degrau do código (ligado)
+        phase = {"build": "builder", "test": "tester", "research": "researcher"}.get(key, key)
+        if not task:
+            return ladder
+        cls = modelmem.task_class(phase, task)
+        self._cls[task["id"]] = cls
+        try:                                      # memória de acertos: quem já passou esta tarefa vai na frente; quem não resolve sai; custo esperado decide o resto
+            ladder, why = modelmem.arrange(ladder, lambda g: deepseekkeys.identity(g, phase), phase, task["id"], cls)
+            for w in why:
+                self.log(f"  ◆ memória de acertos: {w}")
+        except OSError:
+            pass
+        return ladder
+
+    def _prompts(self, t: Dict[str, Any], wt: Path, pdir: Path) -> Tuple[str, str]:
+        fcmd = file_cmd(self.p.cfg, t["test_file"])
+        spec = "\n".join(f"- {s}" for s in t["spec"])
+        reads = "\n".join(f"- {r}" for r in t.get("reads", []))
+        head = (f"# TAREFA {t['id']}: {t['title']}\n{t['goal']}\n\n## Contrato (API exata)\n{t['contract']}\n\n"
+                f"## Comportamentos exigidos\n{spec}\n"
+                + (f"\n## Leia antes\n{reads}\n" if reads else "")
+                + f"\n## Arquivos de implementação previstos\n" + "\n".join(f"- {f}" for f in t["files"])
+                + f"\n\nTrabalhe SOMENTE dentro de {pdir}. Não toque em nada fora dessa pasta.")
+        hint = ("\n" + uiquality.TEST_HINT) if self._touches_ui(t) else ""
+        tester = (f"Você é o TESTER. Escreva SOMENTE o arquivo `{t['test_file']}`. Não crie nem altere nenhum outro arquivo.\n"
+                  f"- O teste deve FALHAR agora (a implementação ainda não existe) e PASSAR quando a implementação certa existir.\n"
+                  f"- Valores esperados escritos À MÃO a partir do spec; nunca recalcule o esperado chamando o código testado.\n"
+                  f"- Um caso de teste por comportamento do spec, mais casos de borda e de erro. Mínimo 3 casos.\n"
+                  f"- Importe exatamente os caminhos/nomes do contrato. Siga o estilo dos testes existentes.\n"
+                  f"- Teste o COMPORTAMENTO (importe e chame), não o texto do código-fonte: não exija linha de import nem trecho exato de código, não conte "
+                  f"linhas, não use git nem rode outro runner de testes dentro do teste. Em lista que cresce, verifique que o item existe, não o total exato. "
+                  f"Todo servidor ou processo que o teste abrir tem de ser encerrado.\n"
+                  f"{hint}\n- Não rode nada. Responda em 1 linha.\n\n{head}")
+        ui = "\n\n" + uiquality.GUIDE if self._touches_ui(t) else ""
+        builder = (f"Você é o BUILDER. Faça o teste `{t['test_file']}` passar sem quebrar os demais.\n"
+                   f"- NÃO edite arquivos de teste (qualquer mudança neles é descartada automaticamente).\n"
+                   f"- Código real e completo: sem TODO/stub/placeholder e sem valores fixos que só satisfaçam o teste.\n"
+                   f"- Siga o contrato e o estilo do projeto; reutilize o que já existe no mapa de código.\n"
+                   f"- Rode `{fcmd}` na pasta do projeto e corrija até passar.\n"
+                   f"- Se for IMPOSSÍVEL por falta de algo que não existe (módulo, dado, asset), não improvise: responda uma linha "
+                   f"começando com `PRECISA:` explicando o que falta.\n"
+                   f"- Termine com 3 linhas: o que fez / arquivos / resultado do teste.\n\n{head}{ui}")
+        return tester, builder
+
+    def _touches_ui(self, t: Dict[str, Any]) -> bool:
+        """A tarefa mexe na interface de um produto web? (só então tester e construtor recebem as diretrizes de UX)"""
+        return bool(self.p.cfg.get("product")) and uxtasks.touches_ui(t.get("files"))
+
+    def _build(self, t: Dict[str, Any], wt: Path) -> Tuple[bool, str]:
+        pdir = wt / self.p.rel
+        tid, tf = t["id"], t["test_file"]
+        tester_p, builder_p = self._prompts(t, wt, pdir)
+        self.store.set_active(task=tid, title=t["title"], phase="suíte base", attempt=0)
+        base, _ = self._full_suite(pdir, tid)
+        self.store.event("suite_base", task=tid, line=base.line())
+        if not base.ok:
+            return False, f"A suíte base JÁ FALHA antes da tarefa ({base.line()}). Conserte primeiro:\n{verify.trim_failure(base.output)}"
+        self.store.suite = {"total": base.total, "passed": base.passed, "when": time.strftime("%H:%M:%S")}
+
+        # arquivos escritos POR CÓDIGO (templates, fixtures de feedback): o modelo nunca os reescreve
+        for rel, content in (t.get("fixtures") or {}).items():
+            (pdir / rel).parent.mkdir(parents=True, exist_ok=True)
+            (pdir / rel).write_text(content)
+        # --- 1) TESTER: o teste nasce vermelho ---
+        tfile = pdir / tf
+        need = min(3, len(t["spec"]))
+        if not tfile.exists():
+            fb, tmodels, pend = "", self._models("test", t), None
+            total = self.p.cfg["attempts_per_model"] * len(tmodels)
+            for i in range(total):
+                if pend:
+                    self._verdict("tester", pend, False); pend = None           # a tentativa anterior não virou um teste válido
+                model = tmodels[min(i // self.p.cfg["attempts_per_model"], len(tmodels) - 1)]
+                self.store.set_active(task=tid, title=t["title"], phase="escrevendo teste", attempt=i + 1, model=agent.shown(model))
+                strict = i < total - 1                      # na última tentativa um teste frágil ainda vale mais que nenhum
+                r = self._turn(tester_p + (f"\n\n## Sua tentativa anterior foi rejeitada\n{fb}" if fb else ""), pdir, model, "tester",
+                               gate=lambda _text, strict=strict: self._test_problem(t, pdir, need, strict)[0])
+                model = r.model or model
+                pend = r
+                if not r.ok:
+                    fb = f"agente falhou: {r.error}"; continue
+                problem, drop, red = self._test_problem(t, pdir, need, strict)
+                if problem:
+                    fb = problem
+                    self.store.event("teste_recusado", task=tid, motivo=problem[:200])
+                    if drop:
+                        tfile.unlink()
+                    continue
+                cases = verify.count_test_cases(tfile)
+                self.store.event("test_red", task=tid, cases=cases, line=red.line())
+                self.log(f"  ✎ teste escrito ({cases} casos) e está VERMELHO como esperado")
+                self._verdict("tester", r, True); pend = None
+                break
+            else:
+                if pend:
+                    self._verdict("tester", pend, False)
+                return False, f"não foi possível obter um teste válido: {fb}"
+        tester_sha = self._commit(wt, f"test({tid}): {t['title']}")
+
+        # --- 2) BUILDER: ciclos com escalonamento de modelo ---
+        bmodels, apm = self._models("build", t), self.p.cfg["attempts_per_model"]
+        feedback, pend, cut = "", None, ""
+        for i in range(apm * len(bmodels)):
+            model = bmodels[min(i // apm, len(bmodels) - 1)]
+            self.store.update(tid, attempts=i + 1, model=agent.shown(model))
+            if pend:
+                self._verdict("builder", pend, False); pend = None             # a tentativa anterior não passou nos testes
+            self.store.set_active(task=tid, title=t["title"], phase="implementando", attempt=i + 1, model=agent.shown(model))
+            hint = groqbrain.route_hint("builder", i + 1)                       # Groq na frente com janela pequena: remonta o pacote menor
+            pack = build_pack(self.p, pdir, self.store, t, extra=(f"# O QUE FALHOU NA TENTATIVA ANTERIOR\n{feedback}" if feedback else ""), budget=hint["budget_chars"])
+            if cut:
+                pack += f"\n\n# AVISO\nA chamada anterior foi CORTADA ({cut}). O que ela escreveu continua na pasta: continue dali, em passos menores."
+                cut = ""
+            ask = builder_p
+            if not model.startswith("claude"):          # o Claude segue com o pedido de sempre
+                ask += ("\n\nNão precisa rodar a suíte completa (é lenta): quando você disser que terminou, o sistema roda o teste da tarefa e a suíte "
+                        "e devolve o que quebrar.")
+
+            def gate(_text: str) -> str:
+                undone = self._protect_tests(wt, pdir, tester_sha, t.get("protect", []))
+                problem = self._check_build(t, wt, pdir, tester_sha, base)[0]
+                if problem and undone:
+                    problem = f"Suas mudanças em testes existentes foram descartadas ({', '.join(undone[:3])}): corrija o código, não o teste.\n{problem}"
+                return problem
+
+            r = self._turn(f"{ask}\n\n{pack}", pdir, model, "builder", gate=gate)
+            model = r.model or model; self.store.update(tid, model=model)
+            pend = r
+            if not r.ok:
+                feedback = f"agente falhou: {r.error}"
+                if not self._cut_but_changed(wt, r):
+                    continue
+                cut = r.error[:200]
+            m = re.search(r"(?m)^\s*PRECISA:\s*(.+)$", r.text)
+            if m:
+                return False, f"BLOQUEIO declarado pelo executor: {m.group(1)[:300]}"
+            # tests são sagrados: reverte qualquer modificação em testes existentes
+            self._protect_tests(wt, pdir, tester_sha, t.get("protect", []))
+            problem, line, suites = self._check_build(t, wt, pdir, tester_sha, base)
+            if problem:
+                feedback = problem
+                if line:
+                    self.store.event("attempt_failed", task=tid, attempt=i + 1, model=model, line=line)
+                    self.log(f"  ✗ tentativa {i + 1} ({model}): {'regressão — ' if 'QUEBROU' in problem else ''}{line}")
+                continue
+            full = suites["suíte completa"]
+            self.log(f"  ✓ tentativa {i + 1} ({model}): {full.line()} (base {base.total})")
+            if i > 0:
+                self.store.add_lesson(f"{tid} só passou na tentativa {i + 1} ({model}). Primeiro erro: {feedback[:160]}")
+            self.store.suite = {"total": full.total, "passed": full.passed, "when": time.strftime("%H:%M:%S")}
+            self._verdict("builder", r, True); pend = None
+            return True, {"suites": suites, "model": model, "attempt": i + 1}
+        if pend:
+            self._verdict("builder", pend, False)
+        return False, f"esgotadas as tentativas do builder. Último erro:\n{feedback}"
+
+    def _test_problem(self, t: Dict[str, Any], pdir: Path, need: int, strict: bool) -> Tuple[str, bool, Optional[verify.Suite]]:
+        """(problema, apagar o arquivo?, rodada vermelha). Sem problema = o teste vale e falha pelo motivo certo."""
+        tfile = pdir / t["test_file"]
+        if not tfile.exists():
+            return f"o arquivo {t['test_file']} não foi criado", False, None
+        cases = verify.count_test_cases(tfile)
+        if cases < need:
+            return f"só {cases} casos de teste; precisa de pelo menos {need}", False, None
+        why = testcheck.brittle(tfile.read_text(errors="ignore")) if strict else None
+        if why:
+            return f"o teste é frágil: {why}", True, None
+        red = self._suite(pdir, t["test_file"])
+        if red.ok:
+            return "o teste PASSA sem implementação — ele não testa nada de real. Verifique comportamentos concretos do contrato.", True, None
+        bad = testcheck.red_problem(red.output, tfile, pdir, t)
+        if bad:
+            return bad, True, None
+        return "", False, red
+
+    def _check_build(self, t: Dict[str, Any], wt: Path, pdir: Path, ref: str, base: verify.Suite) -> Tuple[str, str, Dict[str, verify.Suite]]:
+        """A conferência de uma implementação, igual no portão (dentro da chamada) e no fim: (problema, linha da suíte que falhou, suítes)."""
+        if not git(wt, "status", "--porcelain").strip():
+            return "nenhum arquivo foi alterado.", "", {}
+        bad = self._placeholders(wt, ref)
+        if bad:
+            return f"código com placeholder/stub proibido: {bad}", "", {}
+        key = self._tree_key(wt, ref)
+        if key and self._passed and self._passed[0] == key:        # o portão já aprovou exatamente estes arquivos
+            return "", "", self._passed[1]
+        one = self._suite(pdir, t["test_file"])
+        if not one.ok:
+            return f"O teste da tarefa ainda falha ({one.line()}):\n{verify.trim_failure(one.output)}", one.line(), {}
+        full, flaky = self._full_suite(pdir, t["id"])
+        if not full.ok:
+            return f"O teste da tarefa passa mas QUEBROU outros testes ({full.line()}):\n{verify.trim_failure(full.output)}", full.line(), {}
+        if full.total < base.total + 1:
+            return f"a suíte não cresceu ({base.total} -> {full.total}); o teste da tarefa não foi contado", "", {}
+        suites = {"teste da tarefa": one, "suíte completa": full, "suíte base (antes)": base}
+        if self.p.cfg.get("smoke_cmd"):
+            smoke = verify.run_cmd(self.p.cfg["smoke_cmd"], pdir, self.p.cfg["test_timeout"])
+            if not smoke.ok:
+                return f"smoke_cmd falhou:\n{verify.trim_failure(smoke.output)}", "", {}
+            suites["smoke"] = smoke
+        if flaky:
+            suites["suíte completa, 1ª rodada (teste instável)"] = flaky
+        if key and key == self._tree_key(wt, ref):
+            self._passed = (key, suites)
+        return "", "", suites
+
+    def _repair(self, t: Dict[str, Any], wt: Path) -> Tuple[bool, str]:
+        pdir, tid = wt / self.p.rel, t["id"]
+        base = self._suite(pdir)
+        self.store.event("suite_base", task=tid, line=base.line())
+        if base.ok:
+            return False, "a suíte já passa neste worktree; nada a consertar"
+        ref = git(wt, "rev-parse", "HEAD")
+        bmodels, apm, feedback = self._models("build", t), self.p.cfg["attempts_per_model"], ""
+        for i in range(apm * len(bmodels)):
+            model = bmodels[min(i // apm, len(bmodels) - 1)]
+            self.store.update(tid, attempts=i + 1, model=agent.shown(model))
+            self.store.set_active(task=tid, title=t["title"], phase="consertando a suíte", attempt=i + 1, model=agent.shown(model))
+            prompt = (f"Você é o REPARADOR. A suíte de testes deste projeto JÁ FALHA antes de qualquer mudança nova. Deixe-a VERDE.\n"
+                      f"- Comando: `{self.p.cfg['test_cmd']}` (rode na pasta {pdir}).\n"
+                      f"- Descubra a causa real: código quebrado, dependência ausente, teste obsoleto. Conserte a causa.\n"
+                      f"- Você pode corrigir um teste SOMENTE se ele estiver comprovadamente errado/obsoleto. NUNCA apague testes nem enfraqueça "
+                      f"asserções só para passar (o sistema confere que o total de testes não diminuiu).\n"
+                      f"- Sem TODO/stub. Trabalhe SOMENTE dentro de {pdir}.\n- Se faltar algo impossível de criar (serviço externo, chave), "
+                      f"responda uma linha começando com `PRECISA:`.\n\n# FALHA ATUAL\n{verify.trim_failure(base.output, 3500)}\n\n"
+                      f"# RESUMO DO PROJETO\n{self.p.brief()}" + (f"\n\n# O QUE FALHOU NA TENTATIVA ANTERIOR\n{feedback}" if feedback else ""))
+
+            def gate(_text: str) -> str:
+                full = self._suite(pdir)
+                return "" if full.ok else f"a suíte ainda falha ({full.line()}):\n{verify.trim_failure(full.output)}"
+
+            r = self._turn(prompt, pdir, model, "repairer", gate=gate)
+            model = r.model or model; self.store.update(tid, model=model)
+            if not r.ok:
+                feedback = f"agente falhou: {r.error}"
+                if not self._cut_but_changed(wt, r):
+                    continue
+            m = re.search(r"(?m)^\s*PRECISA:\s*(.+)$", r.text)
+            if m:
+                return False, f"BLOQUEIO declarado pelo executor: {m.group(1)[:300]}"
+            if not git(wt, "status", "--porcelain").strip():
+                feedback = "nenhum arquivo foi alterado."; continue
+            bad = self._placeholders(wt, ref)
+            if bad:
+                feedback = f"código com placeholder/stub proibido: {bad}"; continue
+            gone = [x for x in git(wt, "diff", "--diff-filter=D", "--name-only", ref, check=False).splitlines()
+                    if any(x.startswith((str(self.p.rel / d) + "/") if str(self.p.rel) != "." else d + "/") for d in self.p.cfg["test_dirs"])]
+            if gone:
+                for g in gone:                       # desfaz: o teste volta, a próxima tentativa começa limpa
+                    git(wt, "checkout", ref, "--", g, check=False)
+                feedback = f"você apagou arquivos de teste ({gone[:3]}); isso é proibido (eles foram restaurados)"; continue
+            full = self._suite(pdir)
+            if not full.ok:
+                feedback = f"a suíte ainda falha ({full.line()}):\n{verify.trim_failure(full.output)}"
+                self.store.event("attempt_failed", task=tid, attempt=i + 1, model=model, line=full.line()); continue
+            if full.total < base.total:
+                feedback = f"o total de testes diminuiu ({base.total} -> {full.total}): testes foram removidos"; continue
+            self.store.suite = {"total": full.total, "passed": full.passed, "when": time.strftime("%H:%M:%S")}
+            self.log(f"  ✓ suíte consertada na tentativa {i + 1} ({model}): {full.line()}")
+            return True, {"suites": {"suíte completa": full, "suíte antes": base}, "model": model, "attempt": i + 1}
+        return False, f"esgotadas as tentativas do reparador. Último erro:\n{feedback}"

@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autodev import invariants
-from autodev.project import Project
+from autodev.core.project import Project
+from autodev.quality import invariants
 
 ROOT = Path(__file__).resolve().parents[2]
 TPL = ROOT / "autodev" / "templates" / "feedback"
@@ -76,7 +76,7 @@ class ContractTest(unittest.TestCase):
         self.assertIn("ALTERADO", invariants.violations(p)["feedback"][0])
 
     def test_sem_contrato_cria_tarefa_de_prioridade_maxima_uma_unica_vez(self):
-        from autodev.store import Store
+        from autodev.core.store import Store
         p = make_product(Path(self.tmp.name), PAGE_OK)
         (p.dir / invariants.feedback_paths(p)["contract"]).unlink()
         s = Store(p.state_dir, p.name)
@@ -138,9 +138,10 @@ if __name__ == "__main__":
 
 class IngestTest(unittest.TestCase):
     def test_feedback_vira_tarefa_com_fixture_e_depois_fica_resolvido(self):
-        from autodev import agent, feedback
-        from autodev.agent import AgentResult
-        from autodev.store import Store
+        from autodev.engines import agent
+        from autodev.workflow import feedback
+        from autodev.engines.agent import AgentResult
+        from autodev.core.store import Store
         tmp = tempfile.TemporaryDirectory()
         try:
             p = make_product(Path(tmp.name), PAGE_OK)

@@ -9,11 +9,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autodev import agent, planner, requirements
-from autodev.agent import AgentResult
+from autodev.core.project import Project
+from autodev.engines import agent
+from autodev.engines.agent import AgentResult
+from autodev.workflow import planner, requirements
+from autodev.workflow.runner import Runner
 from autodev.app import server as appserver
-from autodev.project import Project
-from autodev.runner import Runner
 
 
 def reqs_json(n=10, core=3):
@@ -258,7 +259,7 @@ class AssessAndGoalTest(Base):
 
 class StoreCotaTest(Base):
     def test_evento_de_cota_marca_active_e_limpa_quando_o_agente_volta(self):
-        from autodev.store import Store
+        from autodev.core.store import Store
         s = Store(self.p.state_dir, self.p.name)
         s.set_active(task="T-001", phase="builder")
         s.live({"tipo": "cota", "resumo": "Cota do Claude esgotada — usando Gemini"})

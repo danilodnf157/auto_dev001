@@ -10,9 +10,10 @@ import time
 import unittest
 from pathlib import Path
 
-from autodev import orchestrator, project
-from autodev.orchestrator import Orchestrator
-from autodev.project import Project, git, repo_lock, worker_is_repo_safe
+from autodev.core import project
+from autodev.core.project import git, Project, repo_lock, worker_is_repo_safe
+from autodev.workflow import orchestrator
+from autodev.workflow.orchestrator import Orchestrator
 
 
 class FakeHarness:
@@ -130,7 +131,7 @@ class GitLockTest(unittest.TestCase):
             ts = [threading.Thread(target=w, args=(x,)) for x in "ab"]
             [x.start() for x in ts]; [x.join() for x in ts]
             self.assertIn(order, (["a+", "a-", "b+", "b-"], ["b+", "b-", "a+", "a-"]))      # nunca intercala
-            code = ("import sys,time;from pathlib import Path;from autodev.project import repo_lock\n"
+            code = ("import sys,time;from pathlib import Path;from autodev.core.project import repo_lock\n"
                     "with repo_lock(Path(sys.argv[1])): print('got',flush=True);time.sleep(0.6)")
             held = subprocess.Popen(["python3", "-c", code, t], stdout=subprocess.PIPE, text=True, env={**_os.environ, "PYTHONPATH": str(Path(project.__file__).parent.parent)})
             held.stdout.readline()                                    # outro processo está segurando

@@ -18,7 +18,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from autodev import release
+from autodev.delivery import release
 
 REAL = Path(__file__).resolve().parents[2]
 NODE = shutil.which("node")
@@ -61,8 +61,8 @@ class Montagem(unittest.TestCase):
         for rel in ("README.md", "LICENSE", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", ".env.example", ".gitignore", "netlify.toml",
                     ".github/PULL_REQUEST_TEMPLATE.md", ".github/ISSUE_TEMPLATE/problema.md", ".github/ISSUE_TEMPLATE/ideia.md",
                     ".github/workflows/tests.yml", ".github/workflows/release.yml",
-                    "bin/autodev", "bin/autodev-app", "autodev/cli.py", "autodev/keyvault.py", "autodev/play.py", "autodev/packaging.py",
-                    "autodev/uiquality.py", "autodev/uxaudit.py", "autodev/uxtasks.py", "autodev/templates/design/autodev-ui.css", "autodev/templates/design/autodev-ui.js",
+                    "docs/ARCHITECTURE.md", "bin/autodev", "bin/autodev-app", "autodev/cli.py", "autodev/engines/keyvault.py", "autodev/delivery/play.py", "autodev/delivery/packaging.py",
+                    "autodev/quality/uiquality.py", "autodev/quality/uxaudit.py", "autodev/quality/uxtasks.py", "autodev/templates/design/autodev-ui.css", "autodev/templates/design/autodev-ui.js",
                     "launchers/Iniciar-AutoDev.sh", "launchers/Iniciar-AutoDev.bat", "launchers/Testar-Produtos.sh", "launchers/Testar-Produtos.bat",
                     "site/index.html", "site/manual.html", "site/comunidade.html", "site/404.html", "site/assets/style.css", "site/partials/nav.html",
                     "scripts/build-site.mjs", "scripts/build-packages.py"):
@@ -91,7 +91,7 @@ class Montagem(unittest.TestCase):
 
     def test_o_build_dos_pacotes_roda_em_python_3_8(self):
         """A imagem de build do Netlify pode ter Python mais velho que o seu: nada de sintaxe nova nesses dois arquivos."""
-        for rel in ("autodev/packaging.py", "scripts/build-packages.py"):
+        for rel in ("autodev/delivery/packaging.py", "scripts/build-packages.py"):
             ast.parse((self.out / rel).read_text(), feature_version=(3, 8))
 
     def test_bat_usa_crlf_e_chama_o_wsl(self):

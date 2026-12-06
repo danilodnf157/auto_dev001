@@ -1,10 +1,10 @@
-"""Node velho no PATH (app aberto pelo ícone) é trocado pelo Node do nvm (autodev/toolchain.py). Executáveis falsos."""
+"""Node velho no PATH (app aberto pelo ícone) é trocado pelo Node do nvm (autodev/core/toolchain.py). Executáveis falsos."""
 import os
 import tempfile
 import unittest
 from pathlib import Path
 
-from autodev import toolchain
+from autodev.core import toolchain
 
 
 def fake_node(d: Path, version: str) -> str:

@@ -7,10 +7,13 @@ import json
 import unittest
 from pathlib import Path
 
-from autodev import agent, cli, context, memory, planner, requirements, suggestions
-from autodev.agent import AgentResult
-from autodev.runner import PLACEHOLDER
+from autodev import cli
 from autodev.tests.test_requirements import Base, fenced, task
+from autodev.engines import agent
+from autodev.engines.agent import AgentResult
+from autodev.knowledge import context, memory
+from autodev.workflow import handoff, planner, requirements, suggestions
+from autodev.workflow.runner import PLACEHOLDER
 
 
 class MemBase(Base):
@@ -59,7 +62,7 @@ class ProjectMemoryTest(MemBase):
         self.assertEqual(len(memory.load(self.sd, active_only=False)), 2)   # histórico preservado
 
     def test_licao_de_falha_vai_para_memoria_exceto_problema_de_infra(self):
-        from autodev.store import Store
+        from autodev.core.store import Store
         st = Store(self.sd, "proj")
         st.add_lesson("T-001 (Tela X) falhou: o teste exige elemento #x que a página não tem", ["public/x.html"])
         st.add_lesson("T-002 (Tela Y) falhou: status=ERROR invalid model selection model foo is not recognized as a known model")
@@ -166,7 +169,7 @@ class HandoffTest(MemBase):
         planner.enqueue(r.store, [{**task("a"), "kind": "build"}], origin="t")
         tid = r.store.tasks()[0]["id"]; r.store.update(tid, status="failed", error="o teste exige #botao inexistente")
         suggestions.add(self.p, "Quero modo escuro")
-        text = memory.handoff(self.p, r.store)
+        text = handoff.handoff(self.p, r.store)
         for needle in ("Faça o produto X completo", "0/10 atendidos", "NÃO está pronto", "FALHOU " + tid, "#botao inexistente", "Servidor Node http", "Quero modo escuro", "autodev"):
             self.assertIn(needle, text)
         self.assertEqual((self.sd / "HANDOFF.md").read_text(), text)
@@ -193,11 +196,11 @@ class LedgerAndSeedTest(MemBase):
         r.store.event("task_done", task=ids[0], commit="abc1234", model="gemini-3.8-flash-high", attempt=2, tests="OK — 12/12 testes")
         r.store.add_lesson(f"{ids[0]} só passou na tentativa 2 (gemini). Primeiro erro: o teste esperava saveGame() e o código exportava save()")
         r.store.update(ids[1], status="failed", error="o contrato conflita com outro teste global")
-        text = memory.ledger(self.p, r.store)
+        text = handoff.ledger(self.p, r.store)
         for needle in ("Entregues (1)", "abc1234", "OK — 12/12 testes", "2/gemini-3.8-flash-high", "Erros meus", "saveGame()", "Limites (ditos de cara)", ids[1], "conflita com outro teste"):
             self.assertIn(needle, text)
         self.assertEqual((self.sd / "MOTORES.md").read_text(), text)
-        self.assertIn("MOTORES.md", memory.handoff(self.p, r.store))                     # o handoff aponta para o livro
+        self.assertIn("MOTORES.md", handoff.handoff(self.p, r.store))                     # o handoff aponta para o livro
 
     def test_semente_traz_a_arquitetura_do_archi2_e_nao_a_atribui_ao_autodev(self):
         seed = {i["id"]: i for i in memory._fold(memory.SEED)}

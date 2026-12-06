@@ -11,8 +11,8 @@ import unittest
 import urllib.request
 from pathlib import Path
 
-from autodev import play
-from autodev.project import Project
+from autodev.core.project import Project
+from autodev.delivery import play
 
 
 def mk(root, name, files):

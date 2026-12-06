@@ -6,8 +6,9 @@ _os.environ.setdefault("AUTODEV_HOME", _tf.mkdtemp(prefix="autodev-test-home-"))
 import time
 import unittest
 
-from autodev import agent, planner, priority, requirements
 from autodev.tests.test_requirements import Base, fenced, task as plan_task
+from autodev.engines import agent
+from autodev.workflow import planner, priority, requirements
 
 NOW = time.time()
 

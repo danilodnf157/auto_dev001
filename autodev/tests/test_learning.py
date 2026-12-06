@@ -1,15 +1,16 @@
-"""Aprender com os próprios erros: barato, medido e sem envenenar a memória (autodev/learning.py)."""
+"""Aprender com os próprios erros: barato, medido e sem envenenar a memória (autodev/knowledge/learning.py)."""
 import os as _os, tempfile as _tf
 _os.environ.setdefault("AUTODEV_HOME", _tf.mkdtemp(prefix="autodev-test-home-"))
 
 import unittest
 from pathlib import Path
 
-from autodev import agent, learning, memory
-from autodev.agent import AgentResult
-from autodev.runner import Runner
 from autodev.tests import test_flow
 from autodev.tests.test_groqbrain import FlowBase
+from autodev.engines import agent
+from autodev.engines.agent import AgentResult
+from autodev.knowledge import learning, memory
+from autodev.workflow.runner import Runner
 
 INFRA_ERR = 'agente falhou: status=ERROR invalid model selection (--model "gemini-4-neon-high")'
 
@@ -27,7 +28,7 @@ class ClassifyTest(unittest.TestCase):
 class LedgerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = _tf.TemporaryDirectory()
-        from autodev.store import Store
+        from autodev.core.store import Store
         self.store = Store(Path(self.tmp.name), "p")
 
     def tearDown(self):

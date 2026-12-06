@@ -12,7 +12,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from autodev import probe, uxaudit
+from autodev.quality import probe, uxaudit
 
 DESIGN = Path(__file__).resolve().parents[1] / "templates" / "design"
 CSS, JS = DESIGN / "autodev-ui.css", DESIGN / "autodev-ui.js"

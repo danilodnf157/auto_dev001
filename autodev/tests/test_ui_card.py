@@ -6,9 +6,12 @@ import re
 import unittest
 from pathlib import Path
 
-from autodev import claudemotor, credits, deepseekkeys
+from autodev.engines import credits
+from autodev.engines.claude import claudemotor
+from autodev.engines.deepseek import deepseekkeys
+from autodev.tests import uisrc
 
-UI = (Path(__file__).parents[1] / "app" / "ui.html").read_text()
+UI = uisrc.source()
 KEY = "sk-" + "d" * 32
 
 
