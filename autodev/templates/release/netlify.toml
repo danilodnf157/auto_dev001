@@ -1,6 +1,12 @@
-# Publica só a pasta "site" (página de download). Nada de servidor: o AutoDev roda na máquina de quem baixa.
+# A cada push o Netlify (1) gera os pacotes de download a partir do código do repositório e (2) monta o site com os links das
+# variáveis de ambiente (veja .env.example; a principal é REPO_URL). Resultado: o link de download SEMPRE é a versão atual.
+# Sem Netlify também funciona: rode os dois comandos abaixo e arraste a pasta dist/ para app.netlify.com/drop.
 [build]
-  publish = "site"
+  command = "python3 scripts/build-packages.py && node scripts/build-site.mjs"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
 
 [[headers]]
   for = "/downloads/*"
@@ -10,8 +16,23 @@
     Cache-Control = "public, max-age=300"
 
 [[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+
+[[headers]]
   for = "/*"
   [headers.values]
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "no-referrer"
+    Content-Security-Policy = "default-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+[[redirects]]
+  from = "/manual"
+  to = "/manual.html"
+  status = 200
+[[redirects]]
+  from = "/comunidade"
+  to = "/comunidade.html"
+  status = 200

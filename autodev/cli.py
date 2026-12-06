@@ -119,7 +119,7 @@ def cmd_release(a):
         info = release.build(Path(a.out))
     except release.ReleaseError as e:
         print(f"✗ {e}"); return 1
-    print(f"✓ montado em {info['out']}  (versão {info['version']})\n  pacotes: site/downloads/autodev-linux.tar.gz, autodev-windows.zip\n  próximo passo: leia o README.md (seção Netlify)")
+    print(f"✓ montado em {info['out']}  (versão {info['version']})\n  pacotes e site são gerados no build: python3 scripts/build-packages.py && node scripts/build-site.mjs (o Netlify faz isso a cada push)\n  próximo passo: leia o README.md (seção Netlify)")
     return 0
 
 

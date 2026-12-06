@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comunidade e contribuição — %%SITE_TITLE%%</title>
+<meta name="description" content="Como contribuir com o AutoDev: software livre, aberto a todos, com ideias, testes, documentação e código.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!--INCLUDE:nav-->
+<main id="conteudo">
+  <h1>Construa o AutoDev com a gente</h1>
+  <p class="lead">O AutoDev é software livre sob a licença MIT: você pode usar, estudar, modificar e redistribuir. Ele melhora quando mais gente usa de verdade e conta o que aconteceu. Todo mundo é bem-vindo, de quem nunca contribuiu a quem programa há décadas.</p>
+  <p>
+    <!--IF:REPO--><a class="btn" href="%%REPO_URL%%" rel="noopener">Abrir o repositório</a><a class="btn alt" href="%%ISSUES_URL%%" rel="noopener">Issues</a><!--/IF:REPO-->
+    <!--IF:DISCUSSIONS--><a class="btn alt" href="%%DISCUSSIONS_URL%%" rel="noopener">Conversar</a><!--/IF:DISCUSSIONS-->
+    <!--IF:CHAT--><a class="btn alt" href="%%CHAT_URL%%" rel="noopener">Chat</a><!--/IF:CHAT-->
+    <!--IF:DONATE--><a class="btn alt" href="%%DONATE_URL%%" rel="noopener">Apoiar o projeto</a><!--/IF:DONATE-->
+  </p>
+  <!--IFNOT:REPO--><p class="note">O endereço do repositório será publicado aqui. Enquanto isso, o guia abaixo já vale.</p><!--/IFNOT:REPO-->
+
+  <h2>Quatro jeitos de ajudar (nenhum exige programar)</h2>
+  <div class="grid">
+    <div class="card"><h3>Use e conte</h3><p class="mut">Rode num projeto seu e relate o que funcionou e o que travou. Um relato claro vale ouro.</p></div>
+    <div class="card"><h3>Teste onde ninguém testou</h3><p class="mut">Windows com WSL2, macOS, outras distribuições Linux. Diga a versão e o resultado.</p></div>
+    <div class="card"><h3>Melhore os textos</h3><p class="mut">Manual, README, mensagens de erro, traduções. Se algo confundiu você, vai confundir outros.</p></div>
+    <div class="card"><h3>Escreva código</h3><p class="mut">Corrija um erro, adicione um teste, implemente uma ideia. Comece por algo pequeno.</p></div>
+  </div>
+
+  <h2>Onde há trabalho de verdade</h2>
+  <ul>
+    <li><strong>Windows nativo:</strong> hoje só funciona via WSL2 (o código usa travas de arquivo e sinais do Linux).</li>
+    <li><strong>macOS:</strong> ninguém testou ainda; os botões que chamam <code>xdg-open</code> e <code>notify-send</code> precisam de equivalentes.</li>
+    <li><strong>Feedback para produtos Python e só-HTML:</strong> o botão de feedback automático é escrito em Node e não vale para eles.</li>
+    <li><strong>Novos motores de IA</strong> e melhor medição de custo e acerto.</li>
+    <li><strong>Mais testes</strong> do painel e dos lançadores.</li>
+  </ul>
+
+  <h2>Como enviar uma contribuição</h2>
+  <ol class="steps">
+    <li><strong>Veja se já existe.</strong> Procure nas issues. Para algo novo ou grande, abra uma issue antes e conte a ideia.</li>
+    <li><strong>Baixe o código</strong> e rode os testes (o AutoDev só usa a biblioteca padrão do Python):
+<pre><code>git clone SEU_FORK
+cd autodev
+PYTHONPATH=. python3 -m unittest discover -s autodev/tests -p "test_*.py"</code></pre></li>
+    <li><strong>Teste primeiro.</strong> Escreva o teste que falha, depois o código que o faz passar. Não edite testes só para passar.</li>
+    <li><strong>Mudança pequena.</strong> Poucos arquivos, um assunto por pedido de mesclagem (<em>pull request</em>). Descreva o que mudou e como você conferiu.</li>
+    <li><strong>Abra o pull request.</strong> Os testes rodam automaticamente. Alguém revisa e conversa com você.</li>
+  </ol>
+  <p>O guia completo está no arquivo <code>CONTRIBUTING.md</code> do repositório.</p>
+
+  <h2>Combinados da comunidade</h2>
+  <ul>
+    <li><strong>Respeito primeiro.</strong> Críticas são sobre o código e as ideias, nunca sobre as pessoas. Veja o <code>CODE_OF_CONDUCT.md</code>.</li>
+    <li><strong>Nada de segredos.</strong> Nunca cole chaves de API, caixas-pretas sem revisar ou dados pessoais em issues e pull requests.</li>
+    <li><strong>Honestidade vale mais que aparência.</strong> Se algo não foi testado, diga. É a regra do projeto: nada está pronto sem prova.</li>
+    <li><strong>Vulnerabilidades</strong> não vão em issue pública: siga o <code>SECURITY.md</code>.</li>
+  </ul>
+
+  <h2>Licença</h2>
+  <p>MIT: uso livre, inclusive comercial, mantendo o aviso de copyright. O texto está no arquivo <code>LICENSE</code>. Ao contribuir, você concorda que sua contribuição entra sob a mesma licença.</p>
+</main>
+<!--INCLUDE:footer-->
+</body>
+</html>

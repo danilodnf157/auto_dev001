@@ -364,6 +364,10 @@ CHAVES: VER, COPIAR, BAIXAR (keyvault.py)
   O .txt pode ser colado inteiro em "Adicionar chaves" em outra máquina. Só a tela do próprio app lê (POST /api/keys/export, cabeçalho
   x-autodev-intent: export-keys, Host local, sem cache, nada em log). A visão normal continua mascarada.
 
-MONTAR O REPOSITÓRIO / SITE (release.py)
-  autodev release --out ../autodev-repo   gera README, launchers/ (Linux .sh e Windows .bat via WSL), site/ (página de download para o Netlify),
-  site/downloads/ (.tar.gz, .zip, SHA256SUMS.txt) e netlify.toml. Recusa montar se achar chave/caminho pessoal; preserva o .git.
+MONTAR O REPOSITÓRIO / SITE (release.py, packaging.py)
+  autodev release --out ../autodev-repo   gera README, LICENSE (MIT), CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, .github/, launchers/ (Linux .sh e
+  Windows .bat via WSL), site/ (fonte: início, manual, comunidade), scripts/ e netlify.toml. Recusa montar se achar chave/caminho pessoal; preserva o .git.
+  LINK DE DOWNLOAD VIVO: nenhum pacote vai para o git. A cada push o Netlify roda `python3 scripts/build-packages.py && node scripts/build-site.mjs`:
+  gera autodev-linux.tar.gz / autodev-windows.zip com versão (data do commit + hash) e SHA-256 do código atual, e monta dist/ com os links das
+  variáveis de ambiente (REPO_URL, ISSUES_URL, RELEASES_URL, DISCUSSIONS_URL, CHAT_URL, DONATE_URL, SITE_URL, SITE_TITLE; veja .env.example).
+  /downloads/latest.json diz a versão atual. Tag v* no GitHub cria uma Release com os pacotes (.github/workflows/release.yml).

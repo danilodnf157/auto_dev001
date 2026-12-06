@@ -1,0 +1,33 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Configurar git (os testes fazem commits)
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.invalid"
+      - name: Suíte do AutoDev
+        run: PYTHONPATH=. python -m unittest discover -s autodev/tests -p "test_*.py"
+      - name: O site monta sem variáveis e com variáveis
+        run: |
+          python3 scripts/build-packages.py
+          node scripts/build-site.mjs
+          REPO_URL=https://github.com/exemplo/autodev node scripts/build-site.mjs

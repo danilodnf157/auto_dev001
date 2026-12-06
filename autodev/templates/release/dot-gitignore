@@ -8,4 +8,7 @@ scratch/
 tmp/
 .netlify/
 node_modules/
+dist/
+build/
+.env
 # estado e chaves ficam em ~/.autodev (fora do repositório); nunca copie chave para cá

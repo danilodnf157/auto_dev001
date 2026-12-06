@@ -2,7 +2,9 @@
 
 Laço autônomo de desenvolvimento que roda **na sua máquina**. Você descreve o que quer; o AutoDev quebra o pedido em tarefas pequenas, escreve o **teste primeiro**, deixa um modelo de IA editar os arquivos num espaço descartável e só aceita (faz o *merge*) o que passou nos testes. Quem escolhe a tarefa, monta o contexto, roda os testes e decide se está pronto é **código**, não o modelo.
 
-> Esta pasta é um repositório completo: o programa (`autodev/`), os lançadores para Linux e Windows (`launchers/`), uma página de download pronta para o Netlify (`site/`) e esta documentação. Tudo aqui foi conferido por testes automáticos; o que **não** foi testado está dito na seção [Limites conhecidos](#limites-conhecidos).
+> Este repositório é **software livre (licença MIT)** e feito para a comunidade: o programa (`autodev/`), os lançadores para Linux e Windows (`launchers/`), uma **página de download com manual, pronta para o Netlify** (`site/`), guias de contribuição e testes automáticos. O link de download é **um organismo vivo**: cada atualização do repositório gera sozinha os pacotes novos (veja [Publicar no Netlify](#publicar-a-página-de-download-no-netlify)). O que **não** foi testado está dito em [Limites conhecidos](#limites-conhecidos).
+
+**Quer ajudar?** Leia o [CONTRIBUTING.md](CONTRIBUTING.md): não precisa programar (relatar problema, testar no Windows/macOS, melhorar texto e traduzir também contam).
 
 ## Sumário
 
@@ -15,12 +17,13 @@ Laço autônomo de desenvolvimento que roda **na sua máquina**. Você descreve 
 7. [Comandos](#comandos)
 8. [Regras que o código impõe](#regras-que-o-código-impõe)
 9. [Onde ficam as coisas](#onde-ficam-as-coisas)
-10. [Publicar a página de download no Netlify](#publicar-a-página-de-download-no-netlify)
-11. [Gerar esta pasta de novo](#gerar-esta-pasta-de-novo)
-12. [Testes](#testes)
-13. [Segurança e privacidade](#segurança-e-privacidade)
-14. [Solução de problemas](#solução-de-problemas)
-15. [Limites conhecidos](#limites-conhecidos)
+10. [Publicar a página de download no Netlify](#publicar-a-página-de-download-no-netlify) (link de download automático, variáveis `REPO_URL` e outras)
+11. [Comunidade open source](#comunidade-open-source)
+12. [Gerar esta pasta de novo](#gerar-esta-pasta-de-novo)
+13. [Testes](#testes)
+14. [Segurança e privacidade](#segurança-e-privacidade)
+15. [Solução de problemas](#solução-de-problemas)
+16. [Limites conhecidos](#limites-conhecidos)
 
 ---
 
@@ -69,7 +72,7 @@ Veja a lista completa de comandos e comportamentos em [`docs/COMANDOS.txt`](docs
 
 ### Linux (Ubuntu, Debian, Fedora, Arch...)
 
-**Pelo pacote baixado** (página do Netlify ou `site/downloads/autodev-linux.tar.gz`):
+**Pelo pacote baixado** (na página de download do projeto, ou gerado por você com `python3 scripts/build-packages.py`, que cria `build/packages/autodev-linux.tar.gz`):
 
 ```bash
 tar xzf autodev-linux.tar.gz
@@ -206,17 +209,21 @@ Valem para todo projeto e não dependem de o modelo "lembrar":
 
 ```
 autodev-repo/
-  README.md              este arquivo
-  VERSION                versão desta montagem (data + hash do conteúdo)
+  README.md  LICENSE  CONTRIBUTING.md  CODE_OF_CONDUCT.md  SECURITY.md     a cara do projeto e as regras da comunidade
+  .env.example           variáveis do site (REPO_URL e outras) com explicação
+  .github/               modelos de issue e de pull request; testes automáticos; publicação de versões (Release)
   bin/                   autodev (CLI) e autodev-app (um clique)
   autodev/               o programa (Python, só biblioteca padrão) e seus testes em autodev/tests/
     app/                 servidor local + painel (ui.html)
     templates/           widgets de feedback/erros e os modelos desta montagem
   launchers/             Iniciar-AutoDev e Testar-Produtos (.sh e .bat), atalho, LEIA-ME-WINDOWS
-  site/                  página de download (index.html) e downloads/ (.tar.gz, .zip, SHA256SUMS.txt)
-  netlify.toml           publica só a pasta site/
+  site/                  FONTE da página: início, manual, comunidade, 404, estilo (HTML estático)
+  scripts/               build-packages.py (gera os pacotes) e build-site.mjs (monta o site)
+  netlify.toml           o que o Netlify roda a cada push
   docs/                  COMANDOS.txt (referência completa) e AGENTS.md (regras de trabalho)
 ```
+
+Não há pacote pronto guardado no git: ele seria velho na próxima mudança. `build/` e `dist/` são gerados e ficam fora do git.
 
 Dados fora do repositório (nunca vão para o git):
 
@@ -226,38 +233,86 @@ Dados fora do repositório (nunca vão para o git):
 
 ## Publicar a página de download no Netlify
 
-A pasta `site/` é um site **100% estático** (uma página + dois arquivos para baixar). Não precisa de servidor, banco nem variável de ambiente. O `netlify.toml` já diz `publish = "site"` e força `Content-Disposition: attachment` nos downloads.
+O site (`site/`) é **HTML estático**: início com downloads, **manual completo** (instalar no Linux e no Windows, chaves, produtos, solução de problemas) e página da **comunidade**. Sem servidor, sem banco, sem cookies, sem coleta.
 
-**Disponibilidade e custo.** O plano gratuito do Netlify serve esse tipo de site. Segundo a [documentação de planos por créditos](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/), o plano gratuito traz 300 créditos por mês e a banda custa 20 créditos por GB: com pacotes de cerca de 1 MB, isso comporta milhares de downloads por mês; ao acabar os créditos o projeto fica pausado até o ciclo seguinte. Confira os números atuais no painel da sua conta — o Netlify já mudou essas regras mais de uma vez.
+### O link de download que se atualiza sozinho (o "organismo vivo")
 
-**Passo a passo (você faz uma vez; nada é publicado sem você):**
-
-```bash
-npm install -g netlify-cli            # se ainda não tiver
-netlify login                         # abre o navegador para você entrar
-cd autodev-repo
-netlify sites:create --name meu-autodev     # escolha um nome livre (ou pule: o deploy cria o site)
-netlify deploy --dir site             # rascunho: devolve uma URL de teste
-netlify deploy --dir site --prod      # publica de verdade
+```
+ você (ou qualquer contribuidor) faz git push / aceita um pull request
+        |
+        v
+ Netlify detecta o push e roda (netlify.toml):
+     python3 scripts/build-packages.py   -> gera autodev-linux.tar.gz e autodev-windows.zip DESTE código,
+                                            com versão (data do commit + hash do conteúdo) e SHA-256
+     node scripts/build-site.mjs         -> monta o site, coloca versão e hashes na página
+        |
+        v
+ https://seu-site.netlify.app/downloads/autodev-linux.tar.gz   <- endereço FIXO, sempre a versão atual
+ https://seu-site.netlify.app/downloads/latest.json            <- diz a versão atual (para scripts e futuras checagens do app)
 ```
 
-Alternativa sem terminal: entre em <https://app.netlify.com/drop> e arraste a **pasta `site/`**.
+Nenhum pacote fica guardado no git, então **não existe link velho**: mudou o código, mudou o download. A cada versão etiquetada (`git tag v1.2.0 && git push --tags`) o GitHub também cria uma **Release** com os pacotes (`.github/workflows/release.yml`).
 
-Antes de publicar, rode `./bin/autodev release` se mudou o código, para o site apontar para pacotes e hashes atuais. A página mostra o SHA-256 de cada arquivo para quem baixa conferir.
+### Passo a passo (uma vez; nada é publicado sem você)
 
-**Atenção**: o site é público. Os pacotes não contêm chaves nem caminhos pessoais (a montagem **recusa** terminar se achar), mas leia `docs/` e decida se quer o programa aberto ao mundo.
+1. **Suba o repositório no GitHub** (público, para a comunidade): `git remote add origin https://github.com/SEU_USUARIO/autodev.git && git push -u origin main`.
+2. No Netlify: **Add new site > Import an existing project > GitHub** e escolha o repositório. **Não preencha nada**: o `netlify.toml` já traz o comando de build e a pasta publicada (`dist`).
+3. Em **Site configuration > Environment variables**, crie as variáveis abaixo (a principal é `REPO_URL`) e faça um novo deploy (**Deploys > Trigger deploy**).
+4. Pronto: a partir daí, cada `git push` publica sozinho.
+
+### Variáveis de ambiente do site
+
+Todas são opcionais, só aceitam endereços `https://` e **são públicas** (aparecem na página). Modelo comentado em [`.env.example`](.env.example).
+
+| Variável | Para quê | Se não definir |
+|---|---|---|
+| `REPO_URL` | endereço do repositório (`https://github.com/voce/autodev`): botões Código, Issues, Releases e o rodapé | a página mostra "o endereço do repositório será publicado aqui" |
+| `ISSUES_URL`, `RELEASES_URL` | só se forem diferentes do padrão | `REPO_URL` + `/issues` e `/releases` |
+| `DISCUSSIONS_URL` | botão "Conversar" (GitHub Discussions) | o botão não aparece |
+| `CHAT_URL` | Discord, Matrix, Telegram... | o botão não aparece |
+| `DONATE_URL` | GitHub Sponsors, Open Collective... | o link não aparece |
+| `SITE_URL` | endereço final do site: gera `robots.txt` e `sitemap.xml` | não gera |
+| `SITE_TITLE` | nome no topo da página (padrão `AutoDev`) | `AutoDev` |
+
+Endereço malformado (sem `https://`, com aspas ou espaços) **derruba o build com uma mensagem clara**, em vez de publicar link quebrado. **Nunca** coloque chaves de API no Netlify: o AutoDev guarda as chaves só na máquina de cada pessoa.
+
+### Testar localmente antes de publicar
+
+```bash
+python3 scripts/build-packages.py
+REPO_URL=https://github.com/voce/autodev node scripts/build-site.mjs
+python3 -m http.server 8080 --directory dist      # abra http://127.0.0.1:8080/
+```
+
+### Sem GitHub e sem conectar nada
+
+Rode os dois comandos acima e arraste a pasta `dist/` em <https://app.netlify.com/drop>; ou, com o CLI (`npm i -g netlify-cli`, `netlify login`): `netlify deploy --dir dist --prod`. Nesse caminho o link só atualiza quando você repetir o processo; o caminho conectado ao GitHub é o automático.
+
+### Custo e disponibilidade
+
+O plano gratuito do Netlify serve esse tipo de site. Segundo a [documentação de planos por créditos](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/), o plano gratuito traz 300 créditos por mês e a banda custa 20 créditos por GB: com pacotes menores que 1 MB, isso comporta milhares de downloads por mês; ao acabar os créditos o projeto fica pausado até o ciclo seguinte. Cada build também consome créditos. Confira os números atuais na sua conta: o Netlify já mudou essas regras mais de uma vez.
+
+**Atenção**: o site e o repositório são públicos. Os pacotes não contêm chaves nem caminhos pessoais (a montagem **recusa** terminar se achar).
+
+## Comunidade open source
+
+- **Licença MIT** ([LICENSE](LICENSE)): usar, estudar, modificar e redistribuir, inclusive comercialmente, mantendo o aviso de copyright.
+- **Como contribuir**: [CONTRIBUTING.md](CONTRIBUTING.md) (jeitos de ajudar, onde há trabalho de verdade, regras do projeto, passo a passo do pull request).
+- **Conduta**: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). **Segurança**: [SECURITY.md](SECURITY.md) (vulnerabilidade não vai em issue pública).
+- **Modelos prontos** de issue (problema, ideia) e de pull request em `.github/`; os **testes rodam sozinhos** em cada pull request.
+- Precisa de ideias? Comece por [Limites conhecidos](#limites-conhecidos): cada item é um convite (Windows nativo, macOS, feedback para produtos Python, novos motores).
 
 ## Gerar esta pasta de novo
 
-Esta pasta é produzida por código a partir do próprio programa — não é editada à mão:
+Quem **mantém** o AutoDev numa máquina de trabalho (onde ele está instalado junto de projetos) gera esta pasta-repositório por código a partir do próprio programa:
 
 ```bash
 ./bin/autodev release --out ../autodev-repo
 ```
 
-Isso recria `README.md`, `VERSION`, `bin/`, `autodev/`, `docs/`, `launchers/`, `site/` (com pacotes e hashes novos) e `netlify.toml`, e **preserva o `.git`**. O comando **recusa** uma pasta existente que não seja de uma montagem anterior (nada é apagado) e **recusa terminar** se achar chave de API ou caminho pessoal no que vai sair (a mensagem diz o arquivo, nunca repete o segredo). Os pacotes são reproduzíveis: mesmo conteúdo, mesmo hash.
+Isso recria `README.md`, licença e guias, `bin/`, `autodev/`, `docs/`, `launchers/`, `site/`, `scripts/`, `.github/` e `netlify.toml`, e **preserva o `.git`**. **Recusa** uma pasta existente que não seja de uma montagem anterior (nada é apagado) e **recusa terminar** se achar chave de API ou caminho pessoal (a mensagem diz o arquivo, nunca repete o segredo). Depois é só `git add -A && git commit && git push`: o Netlify faz o resto.
 
-Para mudar o texto desta documentação, edite `autodev/templates/release/README.md` e rode o comando de novo.
+Quem só **contribui** não precisa disso: edite os arquivos direto e abra o pull request. Para mudar este texto, edite `autodev/templates/release/README.md`.
 
 ## Testes
 
@@ -265,14 +320,14 @@ Para mudar o texto desta documentação, edite `autodev/templates/release/README
 PYTHONPATH=. python3 -m unittest discover -s autodev/tests -p "test_*.py"
 ```
 
-A suíte cobre o laço, os motores (com servidores de mentira, sem gastar um centavo e sem chamar o `claude` real), o painel (incluindo "sem emojis" e ids únicos), a detecção de produto, o cofre de chaves, o `autodev play` e esta própria montagem (que roda os testes dentro da pasta gerada). Alguns testes de navegador precisam de Firefox/Playwright; sem eles esses testes são pulados ou avisam.
+A suíte cobre o laço, os motores (com servidores de mentira, sem gastar um centavo e sem chamar o `claude` real), o painel (incluindo "sem emojis" e ids únicos), a detecção de produto, o cofre de chaves, o `autodev play` e esta própria montagem (que roda os testes dentro da pasta gerada e prova, de ponta a ponta, que mudar o repositório muda o link de download). Alguns testes de navegador precisam de Firefox/Playwright; sem eles esses testes são pulados ou avisam.
 
 ## Segurança e privacidade
 
 - O painel escuta **só em `127.0.0.1`** e recusa qualquer cliente que não seja local.
 - Chaves: arquivos `600` em `~/.autodev`, fora do git; a tela mostra máscara; a chave inteira só sai pelo pedido explícito de **Mostrar / Copiar / Baixar** (descrito acima).
 - Os motores de IA recebem o código das tarefas que você manda trabalhar (é assim que eles editam); escolha os motores de acordo com o que pode sair da sua máquina.
-- O site de download não coleta nada.
+- O site de download não coleta nada e roda com uma política de segurança que proíbe script e estilo embutidos (CSP no `netlify.toml`).
 - Nunca coloque chaves em `CONTEXT.md`, em testes ou em qualquer arquivo do projeto: a memória global e a montagem barram padrões de chave, mas o melhor controle é você.
 
 ## Solução de problemas

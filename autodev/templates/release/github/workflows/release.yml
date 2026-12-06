@@ -1,0 +1,26 @@
+# Ao criar uma etiqueta de versão (git tag v1.2.0 && git push --tags), publica uma Release no GitHub com os pacotes de download.
+name: Publicar versão
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gerar pacotes a partir deste commit
+        run: python3 scripts/build-packages.py
+      - name: Criar a Release com os pacotes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/packages/autodev-linux.tar.gz build/packages/autodev-windows.zip build/packages/SHA256SUMS.txt \
+            --title "AutoDev $GITHUB_REF_NAME" --generate-notes

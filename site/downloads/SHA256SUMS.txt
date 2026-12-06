@@ -1,2 +1,0 @@
-edcff6614559f95553666901d4b740c0987601e4a23ddefc59c6c97afc520cf2  autodev-linux.tar.gz
-38c572026e75444f7fc935762d093527f6dc46ded60fac2b7dbe25cc780aba82  autodev-windows.zip

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual — %%SITE_TITLE%%</title>
+<meta name="description" content="Manual do AutoDev: instalar no Linux e no Windows, configurar as chaves, abrir projetos, testar os produtos e resolver problemas.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!--INCLUDE:nav-->
+<main id="conteudo">
+  <h1>Manual do AutoDev</h1>
+  <p class="lead">Do download ao primeiro projeto testado. Versão %%VERSION%%. Dá para imprimir esta página.</p>
+  <nav class="toc" aria-label="Neste manual"><strong>Neste manual</strong>
+    <ol>
+      <li><a href="#requisitos">O que é preciso ter</a></li>
+      <li><a href="#linux">Instalar no Linux</a></li>
+      <li><a href="#windows">Instalar no Windows</a></li>
+      <li><a href="#primeiros">Primeiros passos</a></li>
+      <li><a href="#chaves">Motores e chaves (ver, copiar, baixar)</a></li>
+      <li><a href="#produtos">Testar o produto de cada projeto</a></li>
+      <li><a href="#comandos">Comandos</a></li>
+      <li><a href="#dados">Onde ficam seus dados</a></li>
+      <li><a href="#problemas">Solução de problemas</a></li>
+      <li><a href="#limites">Limites conhecidos</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="requisitos">O que é preciso ter</h2>
+  <table>
+    <tr><th>Item</th><th>Obrigatório?</th><th>Para quê</th></tr>
+    <tr><td>Python 3.10 ou mais novo</td><td>Sim</td><td>O AutoDev usa só a biblioteca padrão do Python; não há <code>pip install</code>.</td></tr>
+    <tr><td>git</td><td>Sim</td><td>Cada tarefa roda num espaço git descartável e faz <em>merge</em> se passar.</td></tr>
+    <tr><td>Navegador</td><td>Sim</td><td>O painel é uma página local em <code>http://127.0.0.1:47831/</code>.</td></tr>
+    <tr><td>Node.js 18+</td><td>Só se o projeto usar</td><td>Rodar produtos e testes de projetos node.</td></tr>
+    <tr><td>Um motor de IA</td><td>Para o AutoDev trabalhar</td><td>Chave DeepSeek, Groq ou SenseNova, ou o Claude Code logado. Sem motor você abre o painel e testa produtos.</td></tr>
+  </table>
+
+  <h2 id="linux">Instalar no Linux</h2>
+<pre><code>tar xzf autodev-linux.tar.gz
+cd autodev-launcher
+./Iniciar-AutoDev.sh      # abre o painel
+./Testar-Produtos.sh      # sobe o produto de cada projeto
+./instalar-atalho.sh      # (opcional) ícone no menu de aplicativos</code></pre>
+  <p>Se faltar Python, git ou Node, o lançador diz o comando de instalação para a sua distribuição. O registro de funcionamento fica em <code>~/.autodev/app.log</code>.</p>
+
+  <h2 id="windows">Instalar no Windows</h2>
+  <p>No Windows o AutoDev roda dentro do <strong>WSL2</strong>, o Linux que o próprio Windows traz. Faça a instalação uma vez:</p>
+  <ol>
+    <li>Abra o PowerShell como administrador e rode <code>wsl --install</code>. Reinicie o computador.</li>
+    <li>Abra o <strong>Ubuntu</strong> no menu Iniciar e crie usuário e senha.</li>
+    <li>No Ubuntu: <code>sudo apt update &amp;&amp; sudo apt install -y python3 git curl</code> (e <code>nodejs npm</code> para projetos node).</li>
+    <li>Extraia o <code>autodev-windows.zip</code> numa pasta sua, como <code>C:\AutoDev</code>.</li>
+    <li>Dois cliques em <code>Iniciar-AutoDev.bat</code>. O painel abre no navegador do Windows. Para os produtos: <code>Testar-Produtos.bat</code>.</li>
+  </ol>
+  <p class="note"><strong>Aviso honesto:</strong> os arquivos <code>.bat</code> ainda não foram testados por nós num Windows de verdade. Se algo falhar, abra uma issue com o texto do erro: é uma contribuição valiosa.</p>
+
+  <h2 id="primeiros">Primeiros passos</h2>
+  <ol class="steps">
+    <li><strong>Abra o painel</strong> com o lançador.</li>
+    <li><strong>Motores</strong> (rodapé da barra lateral): cole suas chaves em <em>Adicionar chaves</em> e clique <em>Testar</em> em cada uma.</li>
+    <li><strong>Abrir pasta</strong>: escolha uma pasta de projeto existente (ela vira projeto na hora) ou digite o caminho de uma nova.</li>
+    <li><strong>Escreva a ideia</strong> na caixa de baixo e envie. O AutoDev planeja, escreve os testes, constrói e avalia sozinho.</li>
+    <li><strong>Rodar produto</strong>, no topo do projeto, abre o que foi construído no navegador.</li>
+  </ol>
+  <p>Pelo terminal: <code>autodev init ./meu-projeto</code>, <code>autodev -C ./meu-projeto do "uma ideia"</code>, <code>autodev -C ./meu-projeto status</code>.</p>
+
+  <h2 id="chaves">Motores e chaves</h2>
+  <table>
+    <tr><th>Motor</th><th>O que é</th><th>Chave</th></tr>
+    <tr><td>DeepSeek (principal)</td><td>Pago por token; o saldo real aparece de graça.</td><td><code>sk-...</code></td></tr>
+    <tr><td>SenseNova</td><td>Cota medida pelo próprio AutoDev.</td><td><code>sk-...</code></td></tr>
+    <tr><td>Groq</td><td>API rápida; o limite é por organização, não por chave.</td><td><code>gsk_...</code></td></tr>
+    <tr><td>Claude</td><td>O Claude Code desta máquina, pela assinatura logada ou por chave.</td><td><code>sk-ant-...</code> ou login</td></tr>
+  </table>
+  <h3>Ver, copiar e baixar todas as chaves</h3>
+  <ul>
+    <li>Em cada chave: <strong>Mostrar</strong> e <strong>Copiar</strong>.</li>
+    <li>Em <em>Motores &gt; Adicionar chaves &gt; Levar as chaves com você</em>: <strong>Baixar todas as chaves (.txt)</strong>, <strong>Baixar (.json)</strong> e <strong>Copiar todas</strong>.</li>
+    <li><strong>Restaurar em outra máquina:</strong> cole o <code>.txt</code> inteiro em <em>Adicionar chaves</em>. Linhas que começam com <code>#</code> são ignoradas.</li>
+  </ul>
+  <p class="note"><strong>Cuidado:</strong> o arquivo baixado contém suas chaves. Quem o tiver usa as suas contas. Guarde num lugar seguro e nunca suba para o git. As chaves ficam em <code>~/.autodev</code>, só no seu computador.</p>
+
+  <h2 id="produtos">Testar o produto de cada projeto</h2>
+  <p>O botão <strong>Rodar produto</strong> aparece em todo projeto que tem algo para abrir. O AutoDev descobre sozinho, olhando a pasta, sem escrever nada no projeto:</p>
+  <table>
+    <tr><th>O que ele encontra</th><th>Como sobe</th></tr>
+    <tr><td>Páginas em <code>public/</code> + servidor node</td><td><code>node src/server.js</code></td></tr>
+    <tr><td>Páginas + servidor Python</td><td><code>PYTHONPATH=. python3 -m src.server "$PORT"</code></td></tr>
+    <tr><td>Só páginas <code>.html</code></td><td>Servidor estático do Python na pasta certa</td></tr>
+    <tr><td>Biblioteca, script, só testes</td><td>Nada para abrir (sem botão)</td></tr>
+  </table>
+  <p>Quer outro comando? Escreva <code>"product": {"type": "web", "serve_cmd": "make serve"}</code> no <code>autodev.json</code>. Quer desligar? <code>"product": false</code>.</p>
+  <h3>Testar todos de uma vez</h3>
+<pre><code>autodev play --list        # quem tem produto para abrir
+autodev play               # sobe todos e abre no navegador
+autodev play meu-projeto   # só um
+autodev play --no-browser  # só mostra os endereços</code></pre>
+  <p>Cada produto sobe numa porta própria. <kbd>Ctrl</kbd>+<kbd>C</kbd> desliga tudo. No pacote baixado: <code>Testar-Produtos.sh</code> ou <code>Testar-Produtos.bat</code>.</p>
+
+  <h2 id="comandos">Comandos</h2>
+  <table>
+    <tr><th>Comando</th><th>O que faz</th></tr>
+    <tr><td><code>autodev app</code></td><td>Abre o painel ao vivo.</td></tr>
+    <tr><td><code>autodev play [nome]</code></td><td>Sobe o produto de cada projeto.</td></tr>
+    <tr><td><code>autodev init &lt;pasta&gt;</code></td><td>Prepara uma pasta como projeto.</td></tr>
+    <tr><td><code>autodev do "ideia"</code></td><td>Planeja, executa e avalia até ficar pronto.</td></tr>
+    <tr><td><code>autodev status</code></td><td>Estado atual do projeto.</td></tr>
+    <tr><td><code>autodev verify</code></td><td>Roda a suíte completa e grava evidência.</td></tr>
+    <tr><td><code>autodev bundle</code></td><td>Gera a caixa-preta (.zip) para diagnóstico.</td></tr>
+    <tr><td><code>autodev release</code></td><td>Remonta esta pasta-repositório e os pacotes.</td></tr>
+  </table>
+  <p>Use <code>-C &lt;pasta&gt;</code> antes do comando para apontar um projeto de fora.</p>
+
+  <h2 id="dados">Onde ficam seus dados</h2>
+  <ul>
+    <li><code>~/.autodev/</code>: chaves (permissão 600), memória global, <code>app.log</code>, lista de projetos.</li>
+    <li><code>&lt;repositório do projeto&gt;/.autodev/&lt;projeto&gt;/</code>: tarefas, eventos, evidências, requisitos, caixas-pretas.</li>
+    <li><code>&lt;repositório do projeto&gt;/.worktrees/</code>: cópias descartáveis onde o modelo trabalha.</li>
+  </ul>
+
+  <h2 id="problemas">Solução de problemas</h2>
+  <table>
+    <tr><th>Sintoma</th><th>O que fazer</th></tr>
+    <tr><td>"FALTA: Python 3.10"</td><td>Instale pelo gerenciador da sua distribuição; o lançador mostra o comando.</td></tr>
+    <tr><td>O painel não abre</td><td>Veja <code>tail -n 30 ~/.autodev/app.log</code>. Se a porta 47831 estiver ocupada, o AutoDev usa a próxima; a porta fica em <code>~/.autodev/app.json</code>.</td></tr>
+    <tr><td>Windows: nada acontece</td><td>Confirme o WSL2 com <code>wsl -l -v</code> e abra o Ubuntu uma vez.</td></tr>
+    <tr><td>"Rodar produto" não aparece</td><td>O projeto não tem página nem servidor para abrir, ou o <code>autodev.json</code> tem <code>"product": false</code>.</td></tr>
+    <tr><td>"o servidor saiu na hora"</td><td>A mensagem traz o final do log real do servidor (falta <code>npm install</code>? versão do Node?).</td></tr>
+    <tr><td>Todos os motores "em espera"</td><td>A cota acabou ou a chave foi recusada. <em>Testar</em> mostra o erro real do provedor.</td></tr>
+    <tr><td>Painel mostra "rota desconhecida"</td><td>O painel aberto é de uma versão antiga: feche e abra de novo.</td></tr>
+  </table>
+  <p>Para pedir ajuda, gere a caixa-preta (<code>autodev bundle</code>). <strong>Revise o conteúdo antes de anexar em público</strong>: ela guarda tarefas e conversas do seu projeto.</p>
+
+  <h2 id="limites">Limites conhecidos</h2>
+  <ul>
+    <li>Windows só via WSL2; macOS não foi testado.</li>
+    <li>Produtos Python e só-HTML ganham o <em>Rodar produto</em>, mas a regra de Feedback automático hoje só vale para produtos node.</li>
+    <li>O AutoDev precisa de ao menos um motor de IA para trabalhar.</li>
+  </ul>
+  <p>Todos esses pontos são <a href="comunidade.html">boas formas de contribuir</a>.</p>
+</main>
+<!--INCLUDE:footer-->
+</body>
+</html>
