@@ -31,7 +31,7 @@ W_STATUS = {"falhou": 30, "parcial": 20, "nao_verificado": 12, "atendido": 4}
 W_NO_REQ = -5
 W_LEVERAGE, CAP_LEVERAGE = 6, 24
 W_FINISH = 15
-W_ORIGIN = {"feedback": 15, "triage": 10, "assess": 8, "sugestao": 10}
+W_ORIGIN = {"feedback": 15, "triage": 10, "assess": 8, "sugestao": 10, "ux": 6}
 W_PILE, CAP_PILE = 5, 25
 W_BIG_FILES = -3             # por arquivo além de 3
 
@@ -92,7 +92,7 @@ def score(task: Dict[str, Any], tasks: List[Dict[str, Any]], reqs: Optional[Dict
         pts += min(CAP_LEVERAGE, W_LEVERAGE * n); why.append(f"destrava {n} tarefa(s)")
     org = str(task.get("origin") or "").split(":")[0]
     if org in W_ORIGIN:
-        pts += W_ORIGIN[org]; why.append({"feedback": "feedback do dono", "triage": "destrava tarefa travada", "assess": "lacuna apontada na avaliação", "sugestao": "pedido do dono"}[org])
+        pts += W_ORIGIN[org]; why.append({"feedback": "feedback do dono", "triage": "destrava tarefa travada", "assess": "lacuna apontada na avaliação", "sugestao": "pedido do dono", "ux": "defeito de experiência medido"}[org])
     extra = max(0, len(task.get("files") or []) - 3)
     if extra:
         pts += W_BIG_FILES * extra; why.append("tarefa grande")

@@ -7,7 +7,7 @@ import os
 import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import claudemotor, groqbrain, invariants, memory, modelmem, requirements
+from . import claudemotor, groqbrain, invariants, memory, modelmem, requirements, uxtasks
 from .context import repo_map
 
 TASK_SCHEMA = """Cada tarefa é um objeto:
@@ -31,12 +31,18 @@ RULES = """Regras (quem executa é um modelo FRACO; seja concreto e pequeno):
 - Se faltar conhecimento ou material (algoritmo, formato de arquivo, modelo 3D/textura livre, doc de API), crie uma tarefa RESEARCH antes e faça o BUILD ler o resultado em `reads`.
 - Não repita o que o mapa de código já mostra funcionando."""
 
+UX_RUBRIC = """RÉGUA DE UX (julgue como designer sênior de produto, não como testador; se a evidência traz QUADROS DA TRANSIÇÃO, ABRA-OS em ordem e veja o movimento):
+1) fluxo: dá para cumprir a ação principal sem instrução, em poucos cliques? 2) hierarquia: o olho sabe onde ir; só um botão principal? 3) feedback: cada ação responde na hora; espera, sucesso e erro dizem o que aconteceu em linguagem humana? 4) movimento: as trocas de tela/aba/lista têm transição curta e com propósito, ou piscam? 5) estados: vazio, carregando e erro existem e orientam? 6) consistência e identidade: parece UM produto com personalidade, ou um formulário genérico? 7) texto: sem jargão técnico.
+Um defeito de UX concreto (cite a tela e o quadro/medida) pode virar `gap` mesmo com o requisito 'atendido' funcionalmente; as MEDIÇÕES de experiência da evidência valem mais que a sua impressão."""
+
 POLICY = """Política para pedidos grandes (o sistema confere por código; descumprir = tarefa/entrega recusada):
 - NADA de 'corrida de módulos': toda tarefa cita em `req` o requisito R-xx que faz avançar. Módulo sem requisito é lixo, mesmo com teste verde.
 - A PRIMEIRA entrega de um produto web é um fluxo completo e USÁVEL (home real do produto, com a ação principal funcionando de ponta a ponta); só depois amplie.
 - NUNCA crie página/painel que exiba o estado do próprio AutoDev, 'progresso da engine', testes, commits ou pipeline dentro do produto. A home é o produto.
 - Integração externa (chave de API, provedor de IA) exige TELA de configuração + botão 'Testar conexão' + erro REAL visível (a mensagem do provedor), nunca falha silenciosa.
-- INTERFACE: todo produto web usa a base `autodev-ui.css` (já instalada por código) e é medido num navegador real em 390/768/1280 px: botão e campo nunca crus, sem rolagem horizontal, alvos de 40 px, estados carregando/vazio/erro, contraste. Tarefa que cria ou muda tela diz no `goal` qual classe `ui-*` usar e como fica o estado vazio e o de erro.
+- TELA É EXPERIÊNCIA, não só HTML: toda tarefa que cria ou muda tela descreve no `goal` a ação principal (uma só), os estados de espera, vazio e erro (mensagem real) e a transição ao trocar conteúdo (150-250 ms); `spec` cobre esses estados. O código acrescenta o bloco [UX] sozinho, mas o que você escrever vale mais.
+- INTERFACE: todo produto web usa a base `autodev-ui.css` + `autodev-ui.js` (instaladas por código; AutodevUI.toast/busy/transition) e é MEDIDO num navegador real (layout em 390/768/1280 px e comportamento: feedback de espera, transição, hover, foco, formulário, navegação). Defeito medido vira tarefa sozinho (origem ux:*); não crie tarefa de "polir" sem citar o achado.
+- IDENTIDADE: a primeira tarefa de tela de um produto novo define no CSS dele `--ui-accent`, `--ui-font` e `--ui-radius` coerentes com o tema (nada de azul padrão genérico) e a hierarquia de títulos.
 - Pedido com modo manual E modo por IA/linguagem natural = requisitos e tarefas SEPARADOS; o manual funciona sem IA e sem chave."""
 
 
@@ -150,6 +156,7 @@ def enqueue(store, tasks: List[Dict[str, Any]], origin: str, extra_deps: Optiona
             continue
         tid = store.next_id()
         key_to_id[t["key"]] = tid
+        uxtasks.enrich(t)                                   # tela nova ou mudada nasce com estados, espera e transição no spec
         store.add({"id": tid, "kind": t.get("kind", "build"), "title": t["title"], "goal": t["goal"],
                    "files": t.get("files", []), "test_file": t.get("test_file"), "contract": t.get("contract", ""),
                    "spec": t.get("spec", []), "outputs": t.get("outputs", []), "reads": t.get("reads", []),
@@ -422,6 +429,7 @@ def assess(project, store, agent, idea: str, evidence: str, max_new: int = 5, fi
         f"executar comandos (ex.: iniciar o servidor, rodar o demo) — mas NÃO altere arquivos do projeto. "
         f"Se a evidência listar CAPTURAS DE TELA, ABRA cada arquivo de imagem (view_file) e julgue o que aparece de verdade "
         f"(tela em branco, erro, layout quebrado e botão ausente reprovam). "
+        f"{UX_RUBRIC}\n\n"
         f"A SONDA DE USO REAL é evidência OBRIGATÓRIA e medida por código: um requisito afetado por um ACHADO GRAVE dela "
         f"(erro de JS, tela em branco, painel falso, botões mortos, link quebrado) NÃO pode ser 'atendido'.\n\n"
         f"# PROJETO {project.name}\n{project.brief()}\n\n# PEDIDO ORIGINAL\n{idea}\n\n"

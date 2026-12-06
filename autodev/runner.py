@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import agent, assets, blackbox, feedback, invariants, planner, probe, requirements, memory, suggestions, uiquality, verify, visual
+from . import agent, assets, blackbox, feedback, invariants, planner, probe, requirements, memory, suggestions, uiquality, uxtasks, verify, visual
 from . import claudemotor, deepseekkeys, diagnose, groqbrain, learning, modelmem, priority, supervisor, testcheck
 from .context import build_pack
 from .project import Project, ProjectError, file_cmd, git
@@ -168,8 +168,8 @@ class Runner:
 
     def _commit(self, wt: Path, msg: str) -> str:
         self._drop_temp_dirs(wt)
-        git(wt, "add", "-A")
-        if git(wt, "status", "--porcelain").strip():
+        git(wt, "add", "-A", "--", ".", ":(exclude,glob)**/__pycache__/**", ":(exclude,glob)**/*.pyc")   # bytecode é sobra, nunca entrega
+        if git(wt, "diff", "--cached", "--name-only").strip():      # só o que foi de fato preparado (sobra de bytecode não conta)
             git(wt, *GIT_ID, "commit", "-q", "-m", msg)
         return git(wt, "rev-parse", "--short", "HEAD")
 
@@ -221,6 +221,7 @@ class Runner:
                     self.log(f"⚖ regra imutável violada: criada a tarefa {tid} (prioridade máxima)")
                 if self.p.snapshot_if_dirty():
                     self.log("• base de interface instalada por código e salva em commit")
+                self._ux_audit_if_due()
                 self.store.set_active()
             n = 0
             while True:
@@ -477,6 +478,7 @@ class Runner:
                 + (f"\n## Leia antes\n{reads}\n" if reads else "")
                 + f"\n## Arquivos de implementação previstos\n" + "\n".join(f"- {f}" for f in t["files"])
                 + f"\n\nTrabalhe SOMENTE dentro de {pdir}. Não toque em nada fora dessa pasta.")
+        hint = ("\n" + uiquality.TEST_HINT) if self._touches_ui(t) else ""
         tester = (f"Você é o TESTER. Escreva SOMENTE o arquivo `{t['test_file']}`. Não crie nem altere nenhum outro arquivo.\n"
                   f"- O teste deve FALHAR agora (a implementação ainda não existe) e PASSAR quando a implementação certa existir.\n"
                   f"- Valores esperados escritos À MÃO a partir do spec; nunca recalcule o esperado chamando o código testado.\n"
@@ -485,7 +487,7 @@ class Runner:
                   f"- Teste o COMPORTAMENTO (importe e chame), não o texto do código-fonte: não exija linha de import nem trecho exato de código, não conte "
                   f"linhas, não use git nem rode outro runner de testes dentro do teste. Em lista que cresce, verifique que o item existe, não o total exato. "
                   f"Todo servidor ou processo que o teste abrir tem de ser encerrado.\n"
-                  f"- Não rode nada. Responda em 1 linha.\n\n{head}")
+                  f"{hint}\n- Não rode nada. Responda em 1 linha.\n\n{head}")
         ui = "\n\n" + uiquality.GUIDE if self._touches_ui(t) else ""
         builder = (f"Você é o BUILDER. Faça o teste `{t['test_file']}` passar sem quebrar os demais.\n"
                    f"- NÃO edite arquivos de teste (qualquer mudança neles é descartada automaticamente).\n"
@@ -498,12 +500,8 @@ class Runner:
         return tester, builder
 
     def _touches_ui(self, t: Dict[str, Any]) -> bool:
-        """A tarefa mexe na interface de um produto web? (só então o construtor recebe as diretrizes de interface)"""
-        if not self.p.cfg.get("product"):
-            return False
-        files = [str(f).lower() for f in t.get("files", [])]
-        return any(f.endswith((".html", ".htm", ".css", ".svelte", ".vue", ".jsx", ".tsx")) or "/public/" in "/" + f or f.startswith(("public/", "static/", "www/"))
-                   for f in files)
+        """A tarefa mexe na interface de um produto web? (só então tester e construtor recebem as diretrizes de UX)"""
+        return bool(self.p.cfg.get("product")) and uxtasks.touches_ui(t.get("files"))
 
     def _build(self, t: Dict[str, Any], wt: Path) -> Tuple[bool, str]:
         pdir = wt / self.p.rel
@@ -964,6 +962,35 @@ class Runner:
         else:
             self.log(f"   ✓ {len(created)} tarefa(s) planejada(s) para: " + ", ".join(f"{c['id']}→{c.get('req')}" for c in created))
 
+    def _ux_pass(self, findings: List[Dict[str, Any]], why: str = "") -> List[str]:
+        """ROTINA DE UX: achados medidos viram tarefas de conserto (dedupe, teto, sem insistir para sempre) e a auditoria é marcada como feita."""
+        try:
+            ids = uxtasks.enqueue(self.p, self.store, findings, requirements.load(self.p))
+            uxtasks.mark(self.p, self.store)
+            if ids:
+                self.log(f"🎨 experiência de uso ({why}): {len(ids)} tarefa(s) de UX criada(s): " + ", ".join(ids))
+            return ids
+        except Exception as e:
+            self.store.event("ux_passada_falhou", motivo=f"{type(e).__name__}: {e}"[:200])
+            return []
+
+    def _ux_audit_if_due(self) -> None:
+        """No começo do laço: projeto que nunca foi auditado (ou com N tarefas novas) é medido agora e o que estiver errado HOJE vira tarefa."""
+        if not self.p.cfg.get("product") or not uxtasks.due(self.p, self.store):
+            return
+        self.store.set_active(phase="auditando a experiência de uso")
+        try:
+            achados, _frames, err = uxtasks.measure(self.p)
+            if err:
+                self.log(f"⚠ auditoria de UX não rodou: {err[:140]}")
+                self.store.event("ux_auditoria_falhou", motivo=err[:200])
+                return
+            graves = sum(1 for a in achados if a["severity"] == "grave")
+            self.store.event("ux_auditoria", achados=len(achados), graves=graves)
+            self._ux_pass(achados, "auditoria inicial")
+        finally:
+            self.store.set_active()
+
     def _evidence(self) -> str:
         suite = self._suite(self.p.dir)
         lines = [f"suíte completa agora: {suite.line()}"]
@@ -976,6 +1003,10 @@ class Runner:
             rep = probe.run(self.p, self.p.evidence_dir)
             self._findings = rep.get("achados", [])
             lines.append(probe.render(rep))
+            if self._findings:
+                self._ux_pass(self._findings, "sonda")
+            if rep.get("ux_quadros"):
+                lines.append("QUADROS DA TRANSIÇÃO depois de um clique (ABRA em ordem; o nome diz o instante em ms; veja se a troca anima ou pisca):\n" + "\n".join(f"- {x}" for x in rep["ux_quadros"]))
             if not rep.get("disponivel"):
                 self.log(f"⚠ sonda de uso real indisponível ({rep.get('motivo', '')[:120]}); sigo só com as capturas de tela")
             elif not rep.get("ok"):

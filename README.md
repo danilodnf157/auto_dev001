@@ -187,7 +187,8 @@ Cada produto sobe numa porta própria (`✓ markting: http://127.0.0.1:41231/`);
 | `autodev run` | executa a fila de tarefas |
 | `autodev status` / `tasks` / `dashboard` | estado atual, tarefas, painel no terminal |
 | `autodev verify` | roda a suíte completa agora e grava evidência |
-| `autodev check [--apply]` | confere as regras imutáveis (`--apply` instala o painel de erros visíveis) |
+| `autodev check [--apply]` | confere as regras imutáveis (`--apply` instala o painel de erros visíveis e a base de interface) |
+| `autodev ui [--only tipos] [--page /x]` | mede a **experiência de uso** do produto rodando (feedback de espera, animação nas trocas, hover, foco, formulários, navegação, layout em 390/768/1280 px); o laço faz isso sozinho e cria as tarefas de conserto |
 | `autodev memory [show\|add\|search\|handoff]` | memória durável: decisões do dono e lições |
 | `autodev feedback [list\|ingest]` | feedback dos usuários do produto vira tarefas |
 | `autodev bundle` | gera a **caixa-preta** (.zip) com tudo para diagnóstico |
@@ -203,7 +204,8 @@ Valem para todo projeto e não dependem de o modelo "lembrar":
 2. **Erros visíveis**: painel vermelho com o erro real de JavaScript/rede/API (`autodev-errors.js`; `autodev check --apply` instala).
 3. **"Pronto" = requisitos core atendidos com evidência** + sonda de uso real limpa (`.autodev/<projeto>/requirements.json`).
 4. Integração com chave de API exige **tela de configuração + "Testar conexão" + erro real visível**; modo manual e modo por IA são requisitos separados.
-5. **Tarefas pequenas** (≤3 arquivos, ~150 linhas) com contrato exato; falha de ambiente (cota, rede, modelo) nunca vira lição nem culpa da tarefa.
+5. **UX medida, não presumida**: todo produto web recebe `autodev-ui.css` + `autodev-ui.js` (movimento, estados, botão ocupado, toast) e o AutoDev usa o produto de verdade num navegador (simulando servidor lento, sem gravar nada) para medir fluidez e usabilidade; cada defeito vira uma tarefa com teste escrito por código. Toda tarefa de tela já nasce com estados de espera/vazio/erro e transição no escopo.
+6. **Tarefas pequenas** (≤3 arquivos, ~150 linhas) com contrato exato; falha de ambiente (cota, rede, modelo) nunca vira lição nem culpa da tarefa.
 
 ## Onde ficam as coisas
 

@@ -17,9 +17,11 @@ ERR_TPL = Path(__file__).parent / "templates" / "errors"
 CONTRACT = "autodev_feedback_contract.test.js"
 UI_TPL = Path(__file__).parent / "templates" / "design"
 UI_CSS = "autodev-ui.css"
+UI_JS = "autodev-ui.js"
 ERR_CONTRACT = "autodev_errors_contract.test.js"
 ERR_TAG = re.compile(r"<script[^>]+autodev-errors\.js", re.I)
 UI_TAG = re.compile(r"<link[^>]+autodev-ui\.css", re.I)
+UI_JS_TAG = re.compile(r"<script[^>]+autodev-ui\.js", re.I)
 
 
 def _sha(p: Path) -> str:
@@ -194,53 +196,67 @@ def ui_pages(p: Project) -> List[Path]:
 
 
 def ui_served(p: Project) -> Optional[str]:
-    """None se o produto rodando serve /autodev-ui.css como CSS; senão o motivo. Sobe o produto (só chamar quando preciso)."""
+    """None se o produto rodando serve /autodev-ui.css (text/css) e /autodev-ui.js (javascript); senão o motivo. Sobe o produto (só chamar quando preciso)."""
     import urllib.request
     from . import visual
     proc, port, err = visual.start_product(p, timeout=30)
     if not proc:
         return f"não consegui subir o produto para conferir ({str(err)[:120]})"
     try:
-        r = urllib.request.urlopen(f"http://127.0.0.1:{port}/{UI_CSS}", timeout=6)
-        body = r.read(4000).decode("utf-8", "ignore")
-        if r.status == 200 and "css" in (r.headers.get("content-type") or "") and "--ui-accent" in body:
-            return None
-        return f"o servidor respondeu {r.status} ({r.headers.get('content-type')}) para /{UI_CSS}"
-    except Exception as e:
-        return f"o servidor não serve /{UI_CSS} ({str(e)[:100]})"
+        for name, mime, marker in ((UI_CSS, "css", "--ui-accent"), (UI_JS, "javascript", "AutodevUI")):
+            try:
+                r = urllib.request.urlopen(f"http://127.0.0.1:{port}/{name}", timeout=6)
+                body = r.read(20000).decode("utf-8", "ignore")
+            except Exception as e:
+                return f"o servidor não serve /{name} ({str(e)[:100]})"
+            if not (r.status == 200 and mime in (r.headers.get("content-type") or "") and marker in body):
+                return f"o servidor respondeu {r.status} ({r.headers.get('content-type')}) para /{name}"
+        return None
     finally:
         visual.stop(proc)
 
 
+def ui_js_path(p: Project) -> str:
+    return (Path(ui_web(p)) / UI_JS).as_posix().lstrip("./") if ui_web(p) not in (".", "") else UI_JS
+
+
 def ui_fixtures(p: Project) -> Dict[str, str]:
-    return {ui_css_path(p): (UI_TPL / UI_CSS).read_text()}
+    return {ui_css_path(p): (UI_TPL / UI_CSS).read_text(), ui_js_path(p): (UI_TPL / UI_JS).read_text()}
 
 
 def _link_ui(txt: str) -> str:
-    tag = f'<link rel="stylesheet" href="/{UI_CSS}">'
-    m = re.search(r"<link[^>]+rel=[\"']stylesheet[\"'][^>]*>|<style\b", txt, re.I)
-    if m:
-        return txt[:m.start()] + tag + "\n  " + txt[m.start():]
-    if re.search(r"</head>", txt, re.I):
-        return re.sub(r"</head>", lambda _m: f"  {tag}\n</head>", txt, count=1, flags=re.I)
-    h = re.search(r"<html[^>]*>", txt, re.I)
-    if h:
-        return txt[:h.end()] + f"<head>{tag}</head>" + txt[h.end():]
-    return tag + "\n" + txt
+    """Põe o que falta: o CSS ANTES do primeiro estilo do produto (ele sobrescreve a base) e o JS antes de </body>."""
+    if not UI_TAG.search(txt):
+        tag = f'<link rel="stylesheet" href="/{UI_CSS}">'
+        m = re.search(r"<link[^>]+rel=[\"']stylesheet[\"'][^>]*>|<style\b", txt, re.I)
+        if m:
+            txt = txt[:m.start()] + tag + "\n  " + txt[m.start():]
+        elif re.search(r"</head>", txt, re.I):
+            txt = re.sub(r"</head>", lambda _m: f"  {tag}\n</head>", txt, count=1, flags=re.I)
+        else:
+            h = re.search(r"<html[^>]*>", txt, re.I)
+            txt = (txt[:h.end()] + f"<head>{tag}</head>" + txt[h.end():]) if h else tag + "\n" + txt
+    if not UI_JS_TAG.search(txt):
+        js = f'<script src="/{UI_JS}" defer></script>'
+        txt = re.sub(r"</body>", lambda _m: f"  {js}\n</body>", txt, count=1, flags=re.I) if re.search(r"</body>", txt, re.I) else txt + f"\n{js}\n"
+    return txt
+
+
+def _ui_missing(p: Project) -> List[Path]:
+    return [x for x in ui_pages(p) if not (UI_TAG.search(t := x.read_text(errors="ignore")) and UI_JS_TAG.search(t))]
 
 
 def ui_check(p: Project) -> List[str]:
-    fx = ui_fixtures(p)
-    rel, want = next(iter(fx.items()))
-    f = p.dir / rel
-    if not f.exists() or f.read_text() != want:
-        return [f"{rel} ausente ou alterado (é imutável): será restaurado"]
-    sem = [x.relative_to(p.dir).as_posix() for x in ui_pages(p) if not UI_TAG.search(x.read_text(errors="ignore"))]
+    for rel, want in ui_fixtures(p).items():
+        f = p.dir / rel
+        if not f.exists() or f.read_text() != want:
+            return [f"{rel} ausente ou alterado (é imutável): será restaurado"]
+    sem = [x.relative_to(p.dir).as_posix() for x in _ui_missing(p)]
     if not sem:
         return []
     why = ui_served(p)
-    return [f"páginas sem <link rel=\"stylesheet\" href=\"/{UI_CSS}\">: {', '.join(sem)}"
-            + (f" — o servidor não serve /{UI_CSS} como text/css (arquivo em {rel}); {why}" if why else "")]
+    return [f"páginas sem <link rel=\"stylesheet\" href=\"/{UI_CSS}\"> e <script src=\"/{UI_JS}\">: {', '.join(sem)}"
+            + (f" — o servidor não serve /{UI_CSS} e /{UI_JS} (arquivos em {ui_css_path(p)} e {ui_js_path(p)}); {why}" if why else "")]
 
 
 def ui_task(p: Project) -> Dict:
@@ -249,18 +265,18 @@ def ui_task(p: Project) -> Dict:
     return {
         "id": None, "kind": "build", "priority": 0, "origin": "invariant:ui",
         "title": "Servir a base de estilo autodev-ui.css (regra imutável de interface)",
-        "goal": (f"REGRA IMUTÁVEL: toda página usa a base de estilo `{rel}` (JÁ COPIADA pronta por código; NÃO a reescreva). Falta o servidor "
-                 f"entregá-la: a rota `/{UI_CSS}` deve devolver esse arquivo com `content-type: text/css` (sirva-o como já serve os demais arquivos "
-                 f"estáticos). Depois, antes do primeiro CSS do produto, adicione `<link rel=\"stylesheet\" href=\"/{UI_CSS}\">` em: {', '.join(pages)}."),
+        "goal": (f"REGRA IMUTÁVEL: toda página usa a base de interface `{rel}` e `{ui_js_path(p)}` (JÁ COPIADAS prontas por código; NÃO as reescreva). Falta o servidor "
+                 f"entregá-las: `/{UI_CSS}` deve devolver o CSS com `content-type: text/css` e `/{UI_JS}` o script com `text/javascript` (sirva-os como já serve os demais "
+                 f"arquivos estáticos). Depois, antes do primeiro CSS do produto, adicione `<link rel=\"stylesheet\" href=\"/{UI_CSS}\">` e antes de </body> `<script src=\"/{UI_JS}\" defer></script>` em: {', '.join(pages)}."),
         "files": pages[:3] or [rel], "test_file": "tests/autodev_ui.test.js" if p.cfg.get("test_file_cmd", "").startswith("node") else "tests/test_autodev_ui.py",
-        "contract": f"GET /{UI_CSS} -> 200, content-type text/css, corpo igual a {rel}",
-        "spec": [f"GET /{UI_CSS} responde 200 com text/css", "toda página HTML linka o arquivo antes dos outros estilos"],
-        "fixtures": ui_fixtures(p), "protect": [rel], "replans": 0,
+        "contract": f"GET /{UI_CSS} -> 200 text/css e GET /{UI_JS} -> 200 javascript, corpos iguais aos de {rel} e {ui_js_path(p)}",
+        "spec": [f"GET /{UI_CSS} responde 200 com text/css e GET /{UI_JS} 200 com javascript", "toda página HTML linka o CSS antes dos outros estilos e o script antes de </body>"],
+        "fixtures": ui_fixtures(p), "protect": list(ui_fixtures(p)), "replans": 0,
     }
 
 
 def install_ui(p: Project) -> List[str]:
-    """Instala por CÓDIGO a base de estilo. IDEMPOTENTE. Só linka as páginas se o servidor realmente serve o arquivo (senão daria 404
+    """Instala por CÓDIGO a base de interface (CSS + JS). IDEMPOTENTE. Só linka as páginas se o servidor realmente serve os arquivos (senão daria 404
     em toda página): nesse caso a regra fica violada e vira tarefa. Devolve os arquivos alterados."""
     if not ui_applies(p):
         return []
@@ -270,7 +286,7 @@ def install_ui(p: Project) -> List[str]:
         if not f.exists() or f.read_text() != content:
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(content); changed.append(rel)
-    sem = [x for x in ui_pages(p) if not UI_TAG.search(x.read_text(errors="ignore"))]
+    sem = _ui_missing(p)
     if sem and ui_served(p) is None:
         for page in sem:
             page.write_text(_link_ui(page.read_text(errors="ignore")))

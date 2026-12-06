@@ -169,10 +169,10 @@ class Diretrizes(unittest.TestCase):
         self.assertIn("autodev-ui.css", planner.POLICY)
 
     def test_guia_tem_o_essencial_e_e_curto(self):
-        g = uiquality.GUIDE
-        for t in ("autodev-ui.css", "390", "40 px", "Carregando", "vazio", "contraste", "rótulo", "um botão principal"):
+        g = uiquality.GUIDE.lower()
+        for t in ("autodev-ui.css", "390", "40 px", "carregando", "vazio", "contraste", "label for", "ação principal"):
             self.assertIn(t, g, t)
-        self.assertLess(len(g), 2200)                                          # modelo fraco: curto para ser lido
+        self.assertLess(len(uiquality.GUIDE), 4200)                            # modelo fraco: curto para ser lido
 
     def test_construtor_recebe_o_guia_so_quando_a_tarefa_mexe_na_interface(self):
         from autodev.runner import Runner

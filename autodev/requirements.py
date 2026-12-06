@@ -15,7 +15,7 @@ PRIORITIES = ("core", "extra")
 MIN_ITEMS, MAX_ITEMS = 8, 25
 MIN_EVIDENCE = 10               # evidência vazia/curta não sustenta 'atendido'
 BLOQUEIA_DONE = ("erro_js", "pagina_vazia", "painel_falso")      # achados da sonda que reprovam o 'pronto' por si sós
-GRAVE = BLOQUEIA_DONE + ("botoes_mortos", "link_quebrado", "overflow_horizontal", "controle_cru")        # achados que rebaixam os requisitos afetados
+GRAVE = BLOQUEIA_DONE + ("botoes_mortos", "link_quebrado", "overflow_horizontal", "controle_cru", "sem_indicador_de_espera", "sem_foco_visivel")        # achados que rebaixam os requisitos afetados
 
 
 def file(p) -> Path:

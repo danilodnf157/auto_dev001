@@ -14,16 +14,19 @@ OVERFLOW_TOL = 4                 # px de tolerância (barra de rolagem, arredond
 TAP_MIN = 32                     # px: abaixo disso o alvo é difícil de tocar/clicar
 CSS_NAME = "autodev-ui.css"
 
-GUIDE = """## Diretrizes de interface (o AutoDev MEDE isto num navegador real; defeito grave rebaixa o requisito da tela)
-- Use a base `autodev-ui.css` (já instalada): `ui-container`, `ui-stack`, `ui-row`, `ui-grid`, `ui-card`, `ui-btn` (+ `primary`/`danger`), `ui-field`, `ui-empty`, `ui-loading`, `ui-alert`, `ui-tabs`. Não invente CSS do zero para o que ela já faz.
-- Nenhum botão, select, input ou textarea com o visual cru do navegador: use `ui-btn`/`ui-field` ou estilize de verdade (borda, raio, espaçamento, cor).
-- Funcione de 390 px (celular) a 1280 px (desktop) SEM rolagem horizontal: nada com largura fixa maior que a tela; use grid/flex com `min-width:0`.
-- Alvos clicáveis com pelo menos 40 px de altura; texto de botão em UMA linha (nunca uma palavra por linha).
-- Tenha um botão principal por tela (`ui-btn primary`); ações secundárias discretas. Títulos em ordem (um h1, depois h2).
-- Todo dado carregado tem 3 estados visíveis: carregando (`ui-loading`, e o "Carregando..." SOME ao terminar), vazio (`ui-empty` dizendo o que fazer) e erro (`ui-alert err` com a mensagem real).
-- Texto com contraste de 4,5:1 (3:1 se grande): nada de cinza claro sobre branco.
-- Todo campo tem rótulo (`<label for>`); a página tem `<title>`, `lang` e `<meta name="viewport" content="width=device-width, initial-scale=1">`.
-- Espaçamento consistente (múltiplos de 4/8 px), no máximo 2 famílias de fonte, ícones em SVG (sem emoji como ícone)."""
+KINDS = {"controle_cru", "overflow_horizontal", "alvo_pequeno", "texto_quebrado", "carregando_preso", "contraste_baixo",
+         "sem_meta_viewport", "sem_titulo", "sem_lang", "campo_sem_rotulo", "imagem_sem_alt"}
+
+GUIDE = """## UX e interface (o AutoDev USA a tela num navegador de verdade e MEDE; defeito grave rebaixa o requisito da tela)
+FLUXO — cada tela tem UMA ação principal óbvia (um `ui-btn primary`); o resto é secundário. Menos cliques; nada de jargão técnico: erro e sucesso em frase humana ("Não deu para salvar: o e-mail já existe"), nunca "Erro 500".
+FEEDBACK — todo clique responde em até 100 ms. Ação lenta mostra espera NA HORA (botão ocupado, esqueleto no lugar da lista); o `autodev-ui.js` já faz isso para fetch disparado por botão; para outro caminho use `AutodevUI.busy(botao, promessa)`. Sucesso confirma (`AutodevUI.toast("Salvo")`); erro fica perto do campo, com `ui-alert err`.
+ESTADOS — todo dado tem 3 estados desenhados: carregando (`ui-skeleton`/`ui-loading`; o "Carregando..." SOME ao terminar), estado vazio (`ui-empty` dizendo o que fazer e com a ação) e erro (mensagem real + como tentar de novo). Formulário: tipo certo (email, password, tel), campos `required` com mensagem ao lado, preserva o que a pessoa digitou ao errar.
+MOVIMENTO — troca de aba/tela/lista nunca "pisca": transição curta de 150 a 250 ms (fade/slide; `ui-enter`, `AutodevUI.transition(() => trocar())`); só anime opacity e transform (nunca largura/altura); hover, pressionado e foco visíveis em todo controle; respeite prefers-reduced-motion (a base já respeita). Movimento tem propósito: mostrar de onde veio o conteúdo, não decorar.
+ORIENTAÇÃO — navegação marca onde a pessoa está (`aria-current="page"`); `<title>` próprio por página; teclado: Tab percorre na ordem lógica com foco visível (nunca `outline:none` sem alternativa).
+BASE — use `autodev-ui.css` (já instalada): `ui-container ui-stack ui-row ui-grid ui-card ui-btn ui-field ui-empty ui-loading ui-skeleton ui-alert ui-tabs ui-toast`. Defina a IDENTIDADE do produto no CSS dele (`--ui-accent`, `--ui-font`, `--ui-radius`) coerente com o tema; não deixe o azul padrão.
+LAYOUT — de 390 a 1280 px sem rolagem horizontal; alvos de 40 px; botão em UMA linha; contraste 4,5:1; todo campo com `<label for>`; `<html lang>`, `<title>` e meta viewport; ícones em SVG; no máximo 2 fontes; espaçamento em múltiplos de 4/8 px."""
+
+TEST_HINT = """- TELA: além da ação principal, o teste cobre (no que couber em teste de DOM/HTML/JS) o estado vazio (mensagem que diz o que fazer), o estado de erro (mensagem real, não genérica), o estado de espera (indicador/aria-busy) e que existe UMA ação principal. Não teste pixel nem texto exato de enfeite."""
 
 # Medição feita no navegador. Devolve só números/trechos; a decisão é do Python (analyze).
 MEASURE_JS = r"""() => {

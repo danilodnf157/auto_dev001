@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urljoin, urlparse
 
-from . import uiquality, visual
+from . import uiquality, uxaudit, visual
 
 DEAD_GRAVE = 3                  # a partir de N botões mortos o achado vira grave
 STRONG_FAKE = ("autodev", "engine factory", "zero-honor", "pipeline ativo")
@@ -289,13 +289,25 @@ def run(project, out_dir: Path, max_pages: int = 5, max_clicks: int = 30, budget
             except Exception:
                 pass
             browser.close()
+            ux_quadros: List[str] = []
+            try:                                              # experiência de uso por COMPORTAMENTO (Chromium): espera, transição, hover, foco, formulário, navegação
+                paths_ok = [pg["pagina"] for pg in pages if not pg.get("erro_navegacao")]
+                b2 = uxaudit.launch(pw)
+                try:
+                    ui_achados += uxaudit.audit(b2, base, paths_ok[:2]) + uxaudit.titles_check(b2, base, paths_ok[:3])
+                    if paths_ok:
+                        ux_quadros = [str(x) for x in uxaudit.filmstrip(b2, base, paths_ok[0], out_dir)]
+                finally:
+                    b2.close()
+            except Exception:
+                pass
     except Exception as e:
         return {"disponivel": True, "ok": False, "motivo": f"a sonda quebrou: {str(e)[:300]}", "achados": [], "paginas": pages}
     finally:
         visual.stop(proc)
     findings = analyze(pages) + ui_achados
     rep = {"disponivel": True, "ok": True, "quando": time.strftime("%Y-%m-%dT%H:%M:%S"), "segundos": round(time.time() - t0, 1),
-           "paginas": pages, "achados": findings}
+           "paginas": pages, "achados": findings, "ux_quadros": ux_quadros}
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
         f = out_dir / f"probe-{time.strftime('%H%M%S')}.json"

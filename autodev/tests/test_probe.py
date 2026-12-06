@@ -19,7 +19,7 @@ WIDGET = ROOT / "autodev" / "templates" / "errors" / "autodev-errors.js"
 SKIP = probe.available()
 
 HEAD = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{t}</title>' \
-       '<link rel="stylesheet" href="/autodev-ui.css"></head>'
+       '<link rel="stylesheet" href="/autodev-ui.css"><style>:root{{--ui-accent:#0b7a5b}}</style></head>'
 HEALTHY = {      # saudável DE VERDADE: sem erro de JS e também com a base de interface (controles estilizados, rótulo, título, idioma, viewport)
     "index.html": HEAD.format(t="Loja") + '<body><main class="ui-container ui-stack"><h1>Minha loja de plantas</h1><p>Escolha uma planta para ver os detalhes.</p>'
                   '<div class="ui-field"><label for="q">Buscar</label><input id="q" placeholder="buscar"></div>'

@@ -9,7 +9,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import agent, blackbox, feedback, invariants, memory, planner, report, uiquality, verify
+from . import agent, blackbox, feedback, invariants, memory, planner, report, uiquality, uxaudit, uxtasks, verify
 from .project import Project, ProjectError
 from .toolchain import ensure_node
 from .runner import Runner
@@ -164,16 +164,32 @@ def cmd_check(p, a):
 
 
 def cmd_ui(p: Project, a) -> int:
-    """Mede a interface do produto rodando (celular, tablet, desktop) e imprime os defeitos; sem modelo, sem gasto."""
+    """Mede a experiência e a interface do produto rodando (comportamento + layout em 390/768/1280 px); sem modelo, sem gasto.
+    --only tipos --page /x --json: usado pelo teste de contrato que o AutoDev escreve para cada tarefa de UX. --tasks: grava as tarefas (só com o laço parado)."""
+    as_json = bool(getattr(a, "json", False))
+
+    def out(obj, text):
+        print(json.dumps(obj, ensure_ascii=False) if as_json else text)
     if not p.cfg.get("product"):
-        print("este projeto não tem produto para abrir (veja `autodev play --list`)"); return 2
+        out({"achados": [], "erro": "este projeto não tem produto para abrir"}, "este projeto não tem produto para abrir (veja `autodev play --list`)"); return 2
     if a.apply:
         ch = invariants.install_ui(p)
-        print("✓ base de interface instalada em: " + ", ".join(ch) if ch else "• base de interface já estava instalada")
-    achados, err = uiquality.audit_project(p)
+        if not as_json:
+            print("✓ base de interface instalada em: " + ", ".join(ch) if ch else "• base de interface já estava instalada")
+    only = [x for x in (getattr(a, "only", "") or "").split(",") if x]
+    page = getattr(a, "page", None)
+    frames_dir = None if (only or as_json) else p.evidence_dir
+    achados, frames, err = uxtasks.measure(p, [page] if page else None, only, frames_dir)
     if err:
-        print(f"✗ não consegui medir: {err}"); return 2
-    print(uiquality.render(achados) or "✓ nenhum defeito de interface medido (390, 768 e 1280 px)")
+        out({"achados": [], "erro": err}, f"✗ não consegui medir: {err}"); return 2
+    txt = (uiquality.render([x for x in achados if x["kind"] in uiquality.KINDS]) + "\n" + uxaudit.render([x for x in achados if x["kind"] in uxaudit.KINDS])).strip()
+    if frames and not as_json:
+        txt += "\nquadros da transição: " + ", ".join(str(f) for f in frames)
+    if getattr(a, "tasks", False):
+        from . import requirements
+        ids = uxtasks.enqueue(p, Store(p.state_dir, p.name), achados, requirements.load(p))
+        txt += "\ntarefas de UX criadas: " + (", ".join(ids) or "(nenhuma: já estavam na fila ou esgotaram as tentativas)")
+    out({"achados": achados, "erro": "", "quadros": [str(f) for f in frames]}, txt or "✓ nenhum defeito de experiência ou interface medido")
     return 1 if any(x["severity"] == "grave" for x in achados) else 0
 
 
@@ -268,7 +284,7 @@ def main(argv=None):
     s.add_argument("--out", default="autodev-repo", help="pasta de saída (padrão: ./autodev-repo)")
     s = sub.add_parser("bundle", help="gera a CAIXA-PRETA (.zip com tudo para diagnóstico)"); s.add_argument("--reason", default="manual")
     s = sub.add_parser("report", help="relatório de diagnóstico (eventos + transcrições) para o mantenedor"); s.add_argument("--print", action="store_true")
-    s = sub.add_parser("ui", help="mede a interface do produto rodando (celular/tablet/desktop)"); s.add_argument("--apply", action="store_true", help="instala antes a base autodev-ui.css")
+    s = sub.add_parser("ui", help="mede a interface do produto rodando (celular/tablet/desktop)"); s.add_argument("--apply", action="store_true", help="instala antes a base autodev-ui.css/js"); s.add_argument("--only", default="", help="tipos de achado separados por vírgula"); s.add_argument("--page", default=None, help="mede só esta página (ex.: /)"); s.add_argument("--json", action="store_true"); s.add_argument("--tasks", action="store_true", help="cria as tarefas de conserto (use com o laço parado)")
     s = sub.add_parser("check", help="confere as regras imutáveis"); s.add_argument("--fix", action="store_true"); s.add_argument("--apply", action="store_true", help="instala por código o painel de erros visíveis (idempotente) nas páginas que não o têm")
     s = sub.add_parser("feedback", help="feedback dos usuários do produto"); s.add_argument("action", nargs="?", default="list", choices=["list", "ingest", "show", "resolve"]); s.add_argument("id", nargs="?")
     s = sub.add_parser("memory", help="memória durável: decisões, lições e padrões (projeto e global)")

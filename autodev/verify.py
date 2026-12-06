@@ -53,7 +53,7 @@ def parse_counts(out: str, code: int):
 
 def run_cmd(cmd: str, cwd: Path, timeout: int = 300) -> Suite:
     t0 = time.time()
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "CI": "1"}  # sem .pyc velho mascarando edições rápidas
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "CI": "1", "AUTODEV_ENGINE": str(Path(__file__).resolve().parents[1])}  # sem .pyc velho mascarando edições rápidas
     # a saída vai para ARQUIVO, não para pipe: o Node que sai com process.exit() perde o que passar de 64 KB num pipe (o resumo e as falhas)
     with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
         def read(f) -> str:
