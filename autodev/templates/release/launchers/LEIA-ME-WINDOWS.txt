@@ -1,0 +1,26 @@
+AutoDev no Windows
+
+O AutoDev foi feito para Linux (usa git, processos e travas de arquivo do sistema). No Windows ele roda DENTRO do WSL2
+(o Linux que o proprio Windows traz). Funciona com um clique depois da instalacao unica abaixo.
+
+INSTALACAO (uma vez, uns 10 minutos)
+ 1. Menu Iniciar > digite "PowerShell" > botao direito > Executar como administrador.
+ 2. Digite:   wsl --install      (Windows 10 versao 2004 ou mais novo, ou Windows 11)
+ 3. Reinicie o computador. Abra o "Ubuntu" no menu Iniciar e crie um usuario e uma senha.
+ 4. No Ubuntu, digite:   sudo apt update && sudo apt install -y python3 git curl
+    (Opcional, so se for abrir projetos node como o gamecraft:  sudo apt install -y nodejs npm)
+
+USO
+ - Extraia o .zip numa pasta SUA (nao dentro de "Arquivos de Programas"). Exemplo: C:\AutoDev
+ - De dois cliques em  Iniciar-AutoDev.bat   -> o painel abre no navegador do Windows.
+ - Para testar o produto de cada projeto: dois cliques em  Testar-Produtos.bat
+   (ele mostra os enderecos http://127.0.0.1:porta/ ; abra no navegador).
+ - Suas chaves de API ficam no Ubuntu, em ~/.autodev (nao no Windows). Para levar de uma maquina para outra,
+   no painel: Motores > Baixar todas as chaves.
+
+SE NAO ABRIR
+ - Abra o Ubuntu e rode:  tail -n 30 ~/.autodev/app.log
+ - Confirme que o WSL esta na versao 2:  wsl -l -v
+ - Se o navegador nao abrir sozinho, copie o endereco que aparece na janela preta (algo como http://127.0.0.1:47831/).
+
+Importante: nao foi testado em todas as versoes do Windows. Se algo falhar, mande o texto do erro (botao Feedback do painel).

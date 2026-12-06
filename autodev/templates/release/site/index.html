@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDev — baixar o lançador</title>
+<meta name="description" content="AutoDev: laço autônomo de desenvolvimento que roda na sua máquina. Baixe o lançador para Linux ou Windows.">
+<style>
+:root{--bg:#0f1115;--card:#171a21;--line:#262b36;--txt:#eef0f4;--mut:#9aa3b2;--acc:#4f8cff;--acc2:#2f6fe0;--ok:#35c07b;--warn:#e8b13a}
+@media (prefers-color-scheme:light){:root{--bg:#f6f7f9;--card:#fff;--line:#dfe3ea;--txt:#14171c;--mut:#5b6472;--acc:#2f6fe0;--acc2:#2459bd}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:48px 20px 72px}
+h1{font-size:2.1rem;margin:0 0 8px;letter-spacing:-.02em}
+h2{font-size:1.2rem;margin:40px 0 12px}
+p{margin:0 0 12px}.lead{color:var(--mut);font-size:1.08rem;max-width:62ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card h3{margin:0 0 4px;font-size:1.15rem}.card .sub{color:var(--mut);font-size:.92rem;margin-bottom:16px}
+.btn{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:10px}
+.btn:hover{background:var(--acc2)}.btn:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.meta{margin-top:14px;font-size:.82rem;color:var(--mut);word-break:break-all}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow:auto;font-size:.9rem}
+.note{border-left:4px solid var(--warn);background:var(--card);padding:12px 16px;border-radius:0 10px 10px 0;color:var(--mut)}
+ul{padding-left:1.2em}li{margin:4px 0}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+footer{margin-top:48px;color:var(--mut);font-size:.88rem}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+  <h1>AutoDev</h1>
+  <p class="lead">Um laço autônomo de desenvolvimento que roda no seu computador: o código escolhe a tarefa, roda os testes e só aceita o que passou. Aqui você baixa o lançador, abre o painel e testa os produtos de todos os seus projetos.</p>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="linux">
+      <h3 id="linux">Linux</h3>
+      <div class="sub">Ubuntu, Debian, Fedora, Arch e parecidos</div>
+      <a class="btn" href="downloads/autodev-linux.tar.gz" download>Baixar para Linux ({{LINUX_SIZE}})</a>
+      <div class="meta">SHA-256: {{LINUX_SHA}}</div>
+    </section>
+    <section class="card" aria-labelledby="win">
+      <h3 id="win">Windows</h3>
+      <div class="sub">Windows 10 (2004+) e 11, através do WSL2</div>
+      <a class="btn" href="downloads/autodev-windows.zip" download>Baixar para Windows ({{WINDOWS_SIZE}})</a>
+      <div class="meta">SHA-256: {{WINDOWS_SHA}}</div>
+    </section>
+  </div>
+  <p class="meta" style="margin-top:14px">Versão {{VERSION}}. Confira o arquivo baixado com <code>sha256sum</code> (Linux) ou <code>certutil -hashfile arquivo SHA256</code> (Windows). Lista completa em <a href="downloads/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
+
+  <h2>Rodar no Linux</h2>
+<pre>tar xzf autodev-linux.tar.gz
+cd autodev-launcher
+./Iniciar-AutoDev.sh</pre>
+  <p>O painel abre no navegador. Se faltar Python 3.10+ ou git, o próprio lançador diz o comando para instalar. Para testar o produto de cada projeto sem abrir o painel: <code>./Testar-Produtos.sh</code>.</p>
+
+  <h2>Rodar no Windows</h2>
+  <ul>
+    <li>Uma vez: instale o WSL (<code>wsl --install</code> num PowerShell de administrador), reinicie, abra o Ubuntu e rode <code>sudo apt install -y python3 git curl</code>.</li>
+    <li>Extraia o .zip numa pasta sua e dê dois cliques em <code>Iniciar-AutoDev.bat</code>.</li>
+    <li>Para testar os produtos: dois cliques em <code>Testar-Produtos.bat</code>.</li>
+  </ul>
+  <p class="note">No Windows o AutoDev roda dentro do WSL2, não de forma nativa. Os passos completos estão no <code>LEIA-ME-WINDOWS.txt</code> dentro do .zip.</p>
+
+  <h2>O que é preciso ter</h2>
+  <ul>
+    <li>Python 3.10 ou mais novo e git (obrigatórios).</li>
+    <li>Node.js 18+ somente para projetos que usam node.</li>
+    <li>Ao menos um motor de IA configurado no painel (Motores): chave DeepSeek, Groq ou SenseNova, ou o Claude Code já logado na máquina.</li>
+  </ul>
+
+  <h2>Suas chaves</h2>
+  <details>
+    <summary>Onde ficam e como levar para outra máquina</summary>
+    <p>As chaves ficam só no seu computador, em <code>~/.autodev</code> (permissão 600), nunca neste site e nunca em repositório. No painel, em Motores, o botão <strong>Baixar todas as chaves</strong> gera um arquivo com todas elas; cole esse arquivo em Adicionar chaves na outra máquina e tudo volta. Guarde o arquivo com cuidado: quem o tem usa as suas contas.</p>
+  </details>
+
+  <footer>Esta página é estática: não há servidor, conta nem coleta de dados. O AutoDev roda inteiro na sua máquina.</footer>
+</main>
+</body>
+</html>

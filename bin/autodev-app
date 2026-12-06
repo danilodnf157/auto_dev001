@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Um clique: abre o AutoDev (painel) e retoma o trabalho pendente. Nunca falha em silêncio:
+# se não subir, mostra um aviso na tela com o motivo. Log: ~/.autodev/app.log
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+STATE="$HOME/.autodev"; LOG="$STATE/app.log"; mkdir -p "$STATE"
+cd "$HERE" || exit 1
+echo "=== $(date '+%F %T') abrindo ===" >> "$LOG"
+python3 -m autodev.cli app "$@" >> "$LOG" 2>&1 &
+PID=$!
+for _ in $(seq 1 40); do                       # até 20 s
+  sleep 0.5
+  if ! kill -0 "$PID" 2>/dev/null; then        # o processo saiu: ok se foi só "já estava aberto"
+    wait "$PID"; rc=$?
+    [ "$rc" -eq 0 ] && exit 0
+    break
+  fi
+  PORT=$(python3 -c "import json,sys;print(json.load(open('$STATE/app.json'))['port'])" 2>/dev/null)
+  [ -n "$PORT" ] && curl -s -m 1 "http://127.0.0.1:$PORT/api/ping" | grep -q autodev && { disown "$PID" 2>/dev/null; exit 0; }
+done
+MSG="O AutoDev não conseguiu abrir.\n\nÚltimas linhas do log ($LOG):\n\n$(tail -n 12 "$LOG")"
+notify-send -u critical "AutoDev não abriu" "Veja $LOG" 2>/dev/null
+if command -v zenity >/dev/null; then printf '%b' "$MSG" | zenity --text-info --title="AutoDev não abriu" --width=720 --height=380 2>/dev/null; fi
+exit 1

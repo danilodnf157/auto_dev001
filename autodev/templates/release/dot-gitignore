@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.log
+.autodev/
+.worktrees/
+autodev.db*
+scratch/
+tmp/
+.netlify/
+node_modules/
+# estado e chaves ficam em ~/.autodev (fora do repositório); nunca copie chave para cá

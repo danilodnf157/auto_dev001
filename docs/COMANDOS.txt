@@ -1,0 +1,369 @@
+APLICATIVO (1 clique) — no estilo do harness do DeepSeek: pastas à esquerda, conversa ao centro
+  Ícone "AutoDev" na Área de Trabalho (ou `autodev-app` / `autodev app` no terminal) abre o painel no navegador e
+  RETOMA sozinho o trabalho pendente. Se já estiver aberto, só traz o navegador de volta.
+  Porta: usa a 47831; se outro programa estiver nela, escolhe a próxima livre sozinho (nunca morre por isso).
+  Se mesmo assim não abrir, aparece um aviso na tela com o motivo; o log fica em ~/.autodev/app.log.
+  Cada PASTA é um projeto (＋ Abrir pasta: escolha uma existente ou digite o caminho de uma nova). A conversa mostra
+  suas ideias, cartões por agente (testador/construtor/pesquisador/avaliador) com cada ferramenta ao vivo, e os eventos.
+  O painel mostra AO VIVO: cada ferramenta que o agente usa (comando, arquivo lido/escrito, saída), as respostas do modelo
+  (tokens/tempo), o estado das tarefas, eventos do sistema, saída do processo, feedback do produto e as caixas-pretas.
+
+MEMÓRIA DURÁVEL — o AutoDev não tem Alzheimer (autodev/memory.py)
+  1) DO PROJETO (.autodev/<projeto>/memory.jsonl): decisões, regras, fatos e lições. O dono FIXA decisões (painel "Memória do projeto", ou
+     `autodev memory add "texto" [--why motivo]`); toda sugestão e todo pedido seu também ficam fixados. Cada tarefa/plano/avaliação recebe
+     as fixadas + o que for relevante à área (por afinidade de assunto/arquivo) — não só "as últimas 8 linhas". O planejador/triagista podem
+     propor `decisions` (validadas por código); decisão do dono só o dono revoga. Lição de cota/modelo/rede NÃO vira memória (é ambiente).
+  2) GLOBAL (~/.autodev/memory/global.jsonl + semente versionada autodev/memory_seed.jsonl): lições gerais e PADRÕES DE ARQUITETURA
+     (ex.: "fábrica de protótipos" = a arquitetura do AutoDev 2; "web sem dependências"). Todo projeto novo já nasce sabendo. Ao fim de cada
+     execução `goal`, um turno destilador promove o que o projeto aprendeu (sem caminhos locais/chaves — validado por código).
+  3) HANDOFF (.autodev/<projeto>/HANDOFF.md): resumo gerado por código (mandato, requisitos, fila, falhas, decisões, como retomar), atualizado a
+     cada tarefa. Uma sessão nova — sua ou de outro agente — lê isto primeiro e continua sem perguntar nada. Vai na caixa-preta.
+  4) LIVRO DE MOTORES (.autodev/<projeto>/MOTORES.md, estilo RESUMO-MOTORES do Archi2): gerado por código junto do handoff — entregas
+     (commit, testes, tentativa/modelo), "Erros meus" (lições da própria tarefa) e "Limites ditos de cara" (falhou/removida e por quê).
+  A semente global inclui a ARQUITETURA DO ARCHI2 como padrões reaproveitáveis (host único Express sem listen, frontend sem build, módulo
+  isolado, tokens CSS, IA com fallback determinístico, contratos fechados com a IA, disciplina de motores com estudo+documentos vivos,
+  testes de estrutura, modo não destrutivo, relatórios honestos) e a diretriz de leveza/desempenho. Projetos novos já nascem com isso.
+  Comandos: autodev memory [show|add|search|handoff|promote|revoke] [--global] [--kind decisao|regra|fato|licao|padrao].
+
+NUNCA "PRECISO DE VOCÊ" SEM DIZER O QUÊ (autodev/diagnose.py)
+  O cartão final e o aviso acima da caixa mostram, POR CÓDIGO: (1) POR QUE parou — "parada a pedido", interrompido, teto de orçamento,
+  quebrou, faltou etapa ou terminou (parar a pedido nunca vira "terminei"); (2) cada pendência com O QUE É (ex.: "conflito entre contratos
+  de tarefas diferentes", "agente travou repetindo comando", "pesquisa sem licença"), o ERRO REAL, e o que o AutoDev faz sozinho; só
+  decisão de produto vira "precisa de você". "🤖 Resolver sozinho (N)" reabre todas as falhas (triagem + memória atuais) e retoma.
+  Automático: ao fim de cada rodada, tarefa que falhou ganha UMA segunda chance (revives=1) antes da avaliação. Cota/modelo/rede = ambiente.
+
+CAIXA DE SUGESTÕES (autodev/suggestions.py): com o AutoDev trabalhando, escreva na caixa de baixo do app ("💡 Enviar sugestão", Enter).
+  Guarda na hora; ENTRE UMA TAREFA E OUTRA o código vira a sugestão em requisito core (R-xx, `origem` S-xx) e o planejador a
+  transforma em tarefas com prioridade 50 (à frente da fila comum). Painel "Suas sugestões": na fila → aplicada ✓ (quando todas as
+  tarefas concluem) ou "não consegui planejar" (2 tentativas) com botão "Tentar de novo". Com o AutoDev parado, a sugestão fica guardada
+  e "▶ Continuar" a aplica. Arquivo: .autodev/<projeto>/suggestions.jsonl (append-only). Parar agora é o botão "■ Parar" ao lado.
+  Botões: ▶ Trabalhar · ■ Parar (mata os agentes, nada fica órfão) · ＋ Novo projeto (escreva a ideia) · 📦 Caixa-preta · 🩺 Diagnóstico.
+  O painel tem o botão de Feedback (regra imutável também vale para o próprio AutoDev): o que você escrever fica em
+  ~/.autodev/harness/feedback/ junto com a caixa-preta do projeto aberto.
+
+PASTA QUE JÁ EXISTE (o seu teste final) — o que o AutoDev faz sozinho ao receber o pedido
+  1. 🔬 ANALISTA: se há código e o CONTEXT.md está em branco, o modelo forte estuda a pasta e o CÓDIGO grava o resumo
+     (o analista não pode editar nada: qualquer arquivo que ele mexer é desfeito).
+  2. 🩹 SUÍTE QUEBRADA: se os testes já falham antes de qualquer mudança, vira a tarefa nº 1 ("Consertar a suíte"),
+     com regras: não apagar testes, não enfraquecer asserções, total de testes não pode diminuir.
+  3. 📋 Planeja em tarefas pequenas → ⚖ regra de feedback (se for web) → constrói com teste primeiro.
+  4. 📸 Ao final, para produtos web: roda o produto de verdade, tira capturas de tela num Firefox real e o avaliador
+     ABRE as imagens (tela em branco/erro/layout quebrado reprova). Não basta teste verde.
+  5. 👁 VIGIA: se o agente repete o mesmo comando com a mesma saída 5 vezes, é interrompido e tenta de novo.
+  6. Terminou/falhou → aviso no desktop (notify-send) + cartão de resumo no app; falhou de vez → caixa-preta + cartão
+     "Preciso de você" com campo para sua orientação e botão "Tentar de novo".
+  Botões do app: ▶ Rodar produto (sobe o servidor numa porta livre e abre no navegador) · 📂 abrir pasta · ⇕ recolher cartões.
+  Limite do app: 250 turnos de agente e 6 h por execução; "Continuar" retoma de onde parou.
+
+"PRONTO" É DECIDIDO POR CÓDIGO (matriz de requisitos + sonda de uso real)
+  • Na 1ª rodada o modelo forte extrai do seu pedido uma MATRIZ DE REQUISITOS (8–25 itens do ponto de vista de quem USA:
+    "R-01 … cenário: abrir a tela, clicar em X, ver Y", core ou extra). Fica em .autodev/<projeto>/requirements.json.
+    O pedido novo SOMA ao anterior (não apaga o mandato). Toda tarefa do plano cita o requisito (R-xx) que faz avançar.
+  • O avaliador dá um veredito POR REQUISITO com evidência. "Pronto" = todos os core "atendido" com evidência, contado
+    pelo CÓDIGO (o modelo não escreve done). Sem isso: lacunas viram tarefas. Sem avanço em 2 rodadas → "Preciso de você".
+  • SONDA DE USO REAL (autodev/probe.py, Playwright + Firefox): abre as páginas, preenche campos, clica em todo botão e mede:
+    erro de JavaScript, requisição ≥400, tela em branco, botão morto, link quebrado, PAINEL FALSO (home que mostra o
+    AutoDev/engenharia em vez do produto). Achado grave rebaixa os requisitos afetados e veta o "pronto".
+    Requer: pip install --user playwright==1.49.1 (casa com o Firefox em ~/.cache/ms-playwright). Sem ele, cai nas capturas.
+  • FALHA DE INFRA ≠ FALHA DA TAREFA (autodev/agent.py): cota ("Resets in 4m"), modelo "não reconhecido" e rede/503 são reconhecidos; o modelo cai para reserva automático
+    (Claude→Gemini neon→Gemini flash e vice-versa) e, se todos estiverem sem cota, ESPERA o reset avisando ao vivo (até 3 h).
+  • SAÍDAS DE PESQUISA: o planejador recusa curinga/placeholder (assets/*.glb, <nome>); o verificador também expande curinga.
+  • Avaliação que falha (cota esgotada, rede) NUNCA vira "pronto" nem termina calada: aparece "NÃO AVALIADO (motivo real)",
+    badge "precisa de você" e botão "Tentar a avaliação de novo" (reexecuta só a avaliação). Aviso de cota = faixa amarela
+    na conversa e badge "aguardando cota". No app: painel "Requisitos e tarefas" com checklist colorida e barra de cobertura.
+  • O cartão final diz "X de Y requisitos atendidos" — nunca "pronto" com core pendente.
+  • Política de planejamento (código confere): nada de corrida de módulos; 1ª entrega web = fluxo completo e usável; nunca
+    painel do próprio AutoDev dentro do produto; integração com chave de API = tela de configuração + "Testar conexão" +
+    erro real visível; modo manual e modo por IA são requisitos separados.
+
+REGRA IMUTÁVEL #2: ERROS VISÍVEIS (autodev-errors.js) — nenhum erro some em silêncio
+  Todo produto web carrega, em todas as páginas, um painel vermelho fixo com o erro REAL (JS, promessa rejeitada,
+  console.error, fetch/XHR ≥400 ou falha de rede: "POST /api/generate → 401: chave inválida"), com "copiar", "limpar" e ×,
+  até 5 (repetidos viram ×n); também envia ao feedback (kind=error). O produto que trata um erro por conta própria chama
+  window.AutodevErrors.report("mensagem real"). Widget e contrato são copiados por código e nunca editáveis.
+  Instalar/atualizar num projeto existente, sem modelo e de forma idempotente:   autodev -C <pasta> check --apply
+  (ou deixe `autodev run` criar a tarefa de integração sozinho). `autodev check` confere as duas regras.
+
+ORQUESTRADOR: dois (ou mais) projetos ao mesmo tempo   (autodev/orchestrator.py; tela "Orquestrador" no app)
+  - A tela mostra todos os projetos como cartões ao vivo (tarefa, fase, modelo, tempo, progresso, requisitos) e as vagas.
+  - "Projetos ao mesmo tempo" (1 a 6, padrão 2) = vagas. "Iniciar agora" ocupa uma vaga; sem vaga o projeto entra na FILA DE
+    ESPERA e começa SOZINHO quando outro termina (laço de 4s no app). "Iniciar a fila sozinho" desliga/liga isso.
+    "Parar tudo" pede parada segura em todos e pausa a abertura automática. Configuração em ~/.autodev/orchestrator.json.
+  - Cota do modelo esgotada em qualquer projeto: a fila NÃO abre vaga nova (todos dividem a mesma cota) e a tela avisa.
+  - Mesmo repositório git: roda junto, porque todo comando git que muda o repositório passa por uma trava entre processos
+    (flock em .git/autodev.lock, project.git). Só bloqueia (e espera na fila, sem erro) se o trabalhador em execução for de
+    versão antiga: o selo .autodev/<projeto>/caps.json (pid + repo_lock) prova que ele tem a trava.
+  - API: GET /api/overview · POST /api/orch/{enqueue,dequeue,max,auto,stop-all}.
+
+INTERFACE DO APP (ui.html) — feita para responder 3 perguntas: o que está acontecendo, está tudo bem, preciso fazer algo?
+  - Faixa do topo (UMA linha dentro da barra, sem cartão grande): "Escrevendo o código · T-066 · 66/69", mini-barras de Tarefas e
+    Requisitos e um ícone-semáforo (visto verde = nada precisa de você; azul = pendências que o AutoDev resolve sozinho;
+    vermelho = precisa de você). Clique na faixa para o popover de detalhes: tarefa por extenso, o que faz neste segundo, por que
+    existe a etapa, etapas, há quanto tempo roda, pasta, e os botões (Resolver agora / Ver o que fazer). Esc ou clique fora fecha.
+  - Histórico: UMA linha por tarefa (concluída / em andamento / falhou com o motivo). Concluídas antigas ficam dobradas.
+    Controles para ver menos ou mais: Resumo/Detalhado (etapas e eventos menores),
+    "Ver ações técnicas" por tarefa (cada arquivo lido, cada comando), menu "..." para ações raras, botão ? explica a tela.
+  - Barra "Uso do agy · 7 dias" (rodapé da barra lateral, clique para detalhes): tokens que o AutoDev consumiu na última semana
+    (todos os projetos, por modelo, por dia) e quais modelos estão sem cota com o horário de volta. Tudo medido: tokens por turno
+    do events.jsonl e o "Resets in ..." do erro 429 do próprio agy. O agy NÃO informa quanto resta da cota; por isso o limite é
+    opcional (você informa no diálogo, fica em ~/.autodev/usage.json) e só então a barra vira porcentagem (amarela >=80%, vermelha >=100%).
+    Não conta uso do agy fora do AutoDev. API: GET /api/usage, POST /api/usage/limit. Código: autodev/usage.py, teste: test_usage.py.
+  - Botão "Motores" (rodapé da barra lateral): interruptores para (1) usar o Groq, (2) pôr o Groq NO LUGAR do Gemini (desligado: só assume
+    quando o Gemini acaba), (3) "Continuar sem parar até a cota acabar" (sem teto de 6 h/250 turnos no próximo início do trabalho).
+    Cole várias chaves Groq (uma por linha, ou um arquivo .js/.txt inteiro): elas ficam em ~/.autodev/groq.json (permissão 600, fora dos
+    projetos e do git; a tela só mostra o final). RODÍZIO: cada chamada usa a chave usada há mais tempo; 429 -> a chave espera o tempo que o
+    Groq informou e a próxima assume na hora; 401 -> chave marcada recusada; todas em espera -> o AutoDev espera/volta ao Gemini.
+    "Testar" faz uma chamada mínima e mostra o limite REAL de tokens/min da chave (avisa se for pequeno demais para o AutoDev).
+    LIMITE DO GROQ É POR ORGANIZAÇÃO: chaves da mesma conta dividem a mesma cota; só contas diferentes somam.
+    Como funciona por dentro: o Groq é só API de chat, então autodev/groq_agent.py faz o papel do agy (ferramentas ler/escrever/editar/
+    listar/buscar/rodar comando, confinadas ao worktree) e entra na cadeia de modelos como "groq:<modelo>" (autodev/groqkeys.py, agent.py).
+    Pedido maior que o limite de tokens/min do plano (HTTP 413) não é cota: cai para o próximo modelo. Barra de uso mostra "Groq".
+    CÉREBRO DO GROQ (autodev/groqbrain.py; só age com o interruptor ligado e chave cadastrada; tudo medido):
+      1. Limites por PAR chave x modelo, lidos dos cabeçalhos x-ratelimit-* de cada resposta (o Groq limita por modelo e por organização):
+         um 429 trava só aquele par; os outros modelos da chave seguem livres. Lista de modelos do mais forte ao mais fraco (campo da tela).
+      2. Fatiar no TEMPO: estima o custo do pedido (caracteres / caracteres-por-token calibrado com a contagem real do Groq). Se a janela
+         de tokens/min não comporta, espera o reset (até 45 s) ou usa outro par; se NUNCA caberia, pula o Groq sem gastar a chamada.
+      3. Fatiar o PACOTE: quando o Groq vai na frente, o contexto da tarefa é remontado menor para caber no maior limite medido (sem 413).
+         Saída cortada pelo limite? O modelo é instruído a escrever o arquivo em partes (edit_file).
+      4. ESCADA de qualidade (modo "no lugar do Gemini"): o Groq pega só as primeiras tentativas de teste/código/conserto/pesquisa
+         (padrão 2; 3 se vai muito bem; 0 se vai mal); depois escala para os modelos fortes. Planejar/avaliar/triar nunca ficam com ele na frente.
+      5. APRENDE com resultados reais: cada tentativa vira um veredito (teste vermelho válido / código passou) em ~/.autodev/routing.json.
+         Groq abaixo de 25% de acerto numa fase (ou 40 pontos abaixo dos outros motores, com 6+ amostras) sai da frente nela e só volta a
+         ser testado depois de 24 h. A tela mostra os números por fase. Testes: test_groqbrain.py (inclui ponta a ponta com escalada).
+    API: GET /api/groq, POST /api/groq/{add,remove,options,test}, POST /api/runopts. Testes: test_groq.py (servidor Groq de mentira).
+  - Sem emojis: ícones SVG. Painel lateral (requisitos, tarefas, sugestões, memória) fechado até você pedir.
+  - Teste: autodev/tests/test_ui.py (sem emoji, ícones/ids existem, JS válido, navegador: Resumo/Detalhado, dobra, minimizar, ajuda).
+
+CAIXA-PRETA (diagnóstico automático)
+  `autodev bundle` (ou o botão de caixa no painel) gera .autodev/blackbox/<projeto>-<data>-<motivo>.zip com TUDO: tarefas, eventos, ao vivo,
+  transcrições completas (prompt+resposta), REPORT.md, runner.log, crash.log, evidências, feedback, git, ambiente.
+  É gerada SOZINHA quando: uma tarefa falha de vez, o AutoDev quebra (exceção) ou alguém envia feedback.
+  Comece por LEIA-PRIMEIRO.md dentro do zip. Mande o zip para quem for corrigir o AutoDev.
+
+AUTODEV 2 — GUIA RÁPIDO
+=======================
+Instalar o comando (uma vez):   ln -sf "$PWD/bin/autodev" ~/.local/bin/autodev
+
+Começar um projeto (qualquer pasta, nova ou existente):
+    autodev init minha-pasta            # cria autodev.json + CONTEXT.md, descobre os testes
+    # edite CONTEXT.md: o que é, prioridade nº 1, convenções, o que já funciona DE VERDADE
+
+Pedir algo (o principal):
+    cd minha-pasta
+    autodev do "descrição da ideia"     # planeja -> executa -> avalia -> repete (até 4 rodadas)
+    autodev "descrição da ideia"        # igual (texto livre vira `do`)
+
+Passo a passo:
+    autodev plan "ideia"                # só planeja; mostra as tarefas
+    autodev run                         # executa a fila (--max-tasks N, --only T-003, --retry-failed)
+    autodev study "como funciona X"     # manda ESTUDAR/BAIXAR algo (relatório com fontes + licenças)
+    autodev status | tasks              # estado real
+    autodev dashboard                   # painel ao vivo (eventos produzidos pelo código)
+    autodev verify                      # roda a suíte inteira agora e grava evidência
+    autodev report                      # RELATÓRIO DE DIAGNÓSTICO (para o mantenedor): custo por modelo, linha do tempo
+                                        #   de cada tarefa, o que o agente mudou/respondeu; transcrições completas
+                                        #   (prompt + resposta de cada turno) em .autodev/<projeto>/transcripts/
+    autodev check [--fix]               # confere as REGRAS IMUTÁVEIS (e cria a tarefa que conserta)
+    autodev feedback [list|ingest|show ID|resolve ID]   # feedback dos usuários do produto
+    autodev retry T-003 | drop T-003    # recoloca / remove tarefa
+    autodev -C projetos/gamecraft ...   # escolhe o projeto sem entrar na pasta
+    autodev use projetos/gamecraft      # define o projeto padrão
+
+Limites de segurança do run:  --max-turns 80 (turnos de agente)  --hours 2 (tempo)
+
+Como funciona (resumido):
+  1. Planejador (modelo forte) quebra a ideia em tarefas PEQUENAS, cada uma com contrato e spec concreto.
+  2. Para cada tarefa, num worktree git isolado: modelo escreve o TESTE -> o código confirma que está VERMELHO
+     -> modelo implementa -> o código roda o teste da tarefa + a suíte inteira e exige que ela CRESÇA.
+     Falhou? Mesmo modelo tenta de novo com o erro recortado; depois sobe para modelo mais forte.
+  3. Testes existentes nunca podem ser editados; TODO/stub é rejeitado.
+  4. Passou: commit + merge + evidência em .autodev/<projeto>/evidence/. Falhou de vez: TRIAGEM — o modelo forte
+     muda o plano (divide, cria pré-requisito, cria pesquisa, corrige spec ou remove a tarefa).
+  5. Fila vazia: AVALIADOR cético decide se a ideia foi atendida DE VERDADE; se não, cria novas tarefas.
+Estado: .autodev/<projeto>/{tasks.json,events.jsonl,status.json,lessons.md,evidence/}
+
+REGRA IMUTÁVEL: FEEDBACK (padrão do motor-217 do archi2) — imposta por código, não por prompt
+  Todo produto web (autodev.json -> "product") TEM de ter: aba "Feedback" fixa em TODAS as páginas, salvando sozinha
+  com o estado do projeto + imagem da tela anexos, e um servidor que guarda em <projeto>/feedback/*.json
+  (painel do dono: listar/ver/resolver/apagar; só localhost ou senha AUTODEV_FEEDBACK_SENHA; trancado em produção).
+  - widget, handler e TESTE DE CONTRATO são copiados prontos pelo AutoDev (o modelo só faz a integração e não pode alterá-los);
+  - o contrato sobe o servidor de verdade e prova tudo; `autodev run` cria a tarefa sozinho se a regra falhar;
+  - o avaliador NÃO consegue declarar 'pronto' com a regra violada;
+  - feedback novo vira tarefas de correção (estado anexo = fixture do teste que reproduz) e fica 'resolvido' ao concluir.
+  Projeto novo com public/*.html + servidor node: `autodev init` já liga a regra sozinho.
+
+APRENDER COM OS ERROS (autodev/learning.py; sem gastar token de modelo)
+  - Falha de AMBIENTE (cota, modelo inválido, rede) não é falha da tarefa: não chama o triagista, não vira lição e a tarefa volta para a fila
+    (até 3 vezes). Antes isso gastava o modelo forte e enchia a memória de lições falsas.
+  - Cada falha real é classificada (a mesma tabela do diagnóstico) e contada em .autodev/<projeto>/learning.jsonl; projeto com histórico é
+    lido uma vez para começar sabendo.
+  - Quando uma classe se repete (a própria tarefa já falhou nela ou 2+ tarefas do projeto), a próxima tarefa daquela classe recebe UMA dica
+    curta, só na fase em que ela serve (ex.: pesquisa -> "baixe um arquivo e confirme com ls -l"). Sem repetição, nada entra no contexto.
+  - A dica é MEDIDA: o livro registra se a tarefa guardada passou em até 2 tentativas. Usada 3+ vezes e ajudou menos de 1/3: é aposentada
+    e a tela mostra "a dica não resolve; precisa de outra abordagem" (a triagem de plano segue sendo quem muda a abordagem).
+  - Onde ver: painel Memória do projeto > "O que aprendeu com os erros" e a seção no HANDOFF.md.
+
+ESCOLHER O MELHOR CAMINHO (autodev/priority.py; por código, sem gastar modelo)
+  - Ranking por valor: dentro da mesma prioridade explícita (0 conserto/regra imutável, 50 pedido do dono, 100 demais) a tarefa que mais
+    aproxima do "pronto" vem antes: requisito core > extra; falhou > parcial > não verificado; quem destrava outras tarefas; quem fecha o que
+    falta de um requisito; feedback do dono. Cada escolha grava o motivo (evento task_pick e linha "próxima Txxx: ..." no log).
+  - Anti-acúmulo: requisito com 5+ tarefas feitas que não fechou perde pontos (o problema é verificação/abordagem, não falta de código).
+  - Checkpoint: avalia a cada 12 tarefas (ou cedo, se um requisito acumula tarefas sem fechar), sem gastar rodada nem contar como "sem avanço".
+  - Sem caminho: requisito core não atendido sem nenhuma tarefa viva é planejado pelo código (até 6 por avaliação, uma vez cada); a tela
+    marca "sem tarefa na fila".
+  - Requisito substituído: se uma decisão FIXADA do dono contradiz um requisito, o avaliador propõe `substituido` citando [M-xxx]; o código
+    só aceita se a decisão existe, é fixada e fala do mesmo assunto. Substituído sai da cobertura (não trava o "pronto").
+
+PROVAR DE VERDADE: VERIFICAÇÃO EM FATIAS (requirements.stale/verification_slice, planner.assess)
+  - Problema real (gamecraft): 116 tarefas feitas e 1/38 requisitos atendidos, porque o avaliador olhava 38 requisitos num turno só e escrevia
+    "não executei o fluxo". Agora o código escolhe até 6 requisitos por avaliação (core antes de extra, nunca provados primeiro, depois falhou >
+    parcial > mais antigo) e o avaliador EXECUTA o cenário no navegador real; os demais entram só como contexto (sem cenário: menos tokens).
+  - O avaliador declara `executado: true|false` por requisito. `atendido` sem execução é recusado pelo código; carimbo sem execução (ou do formato
+    antigo) NÃO é prova e o requisito continua na fila de prova. Requisito já provado e sem tarefa nova não é reverificado (zero token à toa);
+    tarefa própria concluída depois da prova, ou 15+ tarefas de qualquer requisito, invalidam a prova.
+  - "Pronto" só vale com TODOS os requisitos provados depois da última mudança; fatia sem defeito provado não obriga o avaliador a inventar tarefa.
+  - Dívida de verificação antecipa o checkpoint (3+ core sem prova atual e 4+ tarefas novas) e requisito só vira tarefa planejada (órfão) depois
+    de PROVADO que falta código: planejar no escuro custava ~90 mil tokens por requisito que podia já estar pronto.
+
+SENSENOVA + GROQ + GEMINI: MOTORES EM CONJUNTO OU SEPARADOS (autodev/sensekeys.py, sense_agent.py; botão Motores)
+  - Cole as chaves de QUALQUER provedor na mesma caixa (Motores > Chaves de API): o AutoDev reconhece pelo prefixo (gsk_ = Groq, sk- = SenseNova)
+    e pode colar mais chaves a qualquer hora. A primeira chave do SenseNova liga o provedor sozinha. Chaves ficam em ~/.autodev/*.json (600, fora do git).
+  - Cada motor tem seu interruptor: use só um, ou todos. Ordem de reserva: Gemini, depois SenseNova, depois Groq. Quando a cota de um acaba, o próximo
+    assume na hora; dentro de cada motor as chaves se revezam (SenseNova: a que menos gastou na janela de 5 h). "No lugar do Gemini" põe o provedor
+    na frente em teste/código/conserto/pesquisa nas primeiras tentativas (se os dois estão assim, alternam). Planejar/avaliar/triar ficam no Gemini.
+  - SenseNova (token.sensenova.ai/v1, compatível com OpenAI, chamada de ferramentas OK): modelos sensenova-6.8-flash e sensenova-6.8-flash-lite
+    (modelos de raciocínio; saída máxima folgada). Cada chave tem 2 pools independentes (geral e lite): esgotar um não trava o outro.
+    A API NÃO informa cota restante nem manda cabeçalhos de limite: o AutoDev mede tokens por chave/pool (5 h e 7 dias) e guarda o limite que a API
+    recusou (limite observado), que passa a orientar a escolha. Sem cota nas chaves/pools: a política passa ao próximo motor. 401 = chave inválida.
+  - Aprendizado por resultado real (routing.json, engine "sense"): se o teste/código do SenseNova passa pouco numa fase, ele sai da frente por 24 h.
+  - TRANSPARÊNCIA: barra "Agora:" sobre a caixa de mensagens (modelo que está respondendo, chave, fase, tokens da tarefa e da etapa) e, em cada tarefa,
+    chips com os modelos usados e os tokens de cada um. Dados reais de status.json (active.model_live/tok_task/tok_turn) e dos eventos agent_turn (model_real).
+
+DEEPSEEK: MOTOR PRINCIPAL PAGO POR TOKEN (autodev/deepseekkeys.py, deepseek_agent.py, modelmem.py; botão Motores)
+  - A assinatura do Gemini foi cancelada: "Usar o Gemini" desligado (runopts.gemini_on): nenhum modelo gemini-* entra em cadeia, ping ou aviso de cota.
+  - Cole a chave na caixa única de Chaves: sk- + 32 letras/números minúsculos (hex) = DeepSeek. Fica em ~/.autodev/deepseek.json (600, fora do git).
+  - Não há cota por janela: é SALDO em dólar. `GET /user/balance` mostra o saldo real DE GRAÇA (é o ping do DeepSeek, a cada minuto e no botão
+    "Conferir saldo agora"); 402 = sem saldo (a chave sai da rotação até o saldo voltar); 429 = concorrência da conta (espera curta e repete).
+  - Dois modelos: deepseek-flash (executa: teste, código, conserto, pesquisa) e deepseek-v4-pro (planeja, avalia, tria, e escala depois de falhas).
+    Preço por 1M de tokens (pico; fora do pico é metade): flash 0,006 cache / 0,30 / 1,20; pro 0,044 / 1,32 / 3,96. Contexto de 1M.
+  - Economia: prompt de sistema e ferramentas fixos, histórico nunca reescrito (cache de prefixo ~50x mais barato); esforço de raciocínio por fase.
+  - Memória de acertos (modelmem.py, ~/.autodev/modelmem.json): por TAREFA (quem já passou volta na frente; 2 falhas sem acerto vão para o fim),
+    por CLASSE (fase + tipo de arquivo) e por FASE; com amostra (6) a escada é reordenada pelo custo esperado até acertar (US$/tentativa / chance).
+  - A tela mostra o dólar da tarefa na barra "Agora", saldo, gasto de hoje/7 dias, % de cache e a memória de acertos em Motores.
+
+ECONOMIA DE TOKENS: TÉCNICAS TESTADAS (autodev/groq_agent.py, deepseekkeys.py, groqbrain.py, planner.py)
+  - Cascata com verificador (FrugalGPT): o motor mais barato tenta primeiro e o CÓDIGO (testes, validador de JSON) decide; recusou, escala. Trabalho
+    pequeno (prompt <= 60 mil caracteres; destilar, requisitos, teste, pesquisa, código, conserto) vai primeiro para SenseNova/Groq (grátis), só na
+    1ª tentativa; o livro-razão tira o motor da frente de uma fase se ele acertar pouco. Planejar/avaliar/destilar começam no DeepSeek Flash;
+    o Pro entra em triar/analisar, nas tentativas 2+ e quando a memória de acertos mostra o Flash mais caro até acertar.
+  - Mascaramento de observações em LOTE (JetBrains, "The Complexity Trap": metade do custo, mesmo acerto): acima de 360 mil caracteres as saídas
+    antigas de ferramenta viram uma linha ("omitida, rode de novo") até 60% do limite; as 10 últimas nunca. Em lote porque mexer no meio do histórico
+    quebra o cache de prefixo (a cada passo custaria 2,6x).
+  - read_file sem offset/limit devolve até 400 linhas; orçamento em US$ por chamada (aos 80% manda fechar, aos 125% corta); aviso de tempo (85%).
+  - Trava contra duplicata: tarefa de feedback/sugestão igual a uma já na fila (mesmo teste, ou título parecido) soma a origem em vez de recriar.
+
+PINGS: VERIFICAÇÃO ATIVA DE COTA (autodev/pings.py; Motores > Verificação de cota)
+  - Nada é "achado": o AutoDev pergunta ao provedor. Caso real: a barra dizia "Gemini sem cota, volta em 4d 11h" por causa de um 429 antigo no log,
+    mas o Gemini 4 Neon respondia normalmente. Agora um ping (chamada mínima "Responda apenas: ok" ao agy, numa pasta vazia) decide.
+  - A cada 20 min o app confere SÓ o que está marcado como esgotado (log antigo, espera do Claude, chave Groq/SenseNova inválida ou em espera). Modelo sem
+    cota responde na hora e sem gastar token; se voltou, a tela e o trabalhador o liberam na hora (agent.cooling confere pings.json).
+    O ping com quota mostra o reset ATUAL e "conferido há X". "Verificar agora" testa todos os modelos usados e todas as chaves (~10 mil tokens por modelo com cota).
+  - Resultados em ~/.autodev/pings.json; rotas GET/POST /api/pings.
+
+PILOTO AUTOMÁTICO: 100% AUTÔNOMO (autodev/supervisor.py; Motores > "Piloto automático", ligado por padrão)
+  - O AutoDev não espera clique: uma thread no app lê o estado real a cada 15 s e decide por código (função pura `decide`, testada).
+  - Parou com trabalho pendente (teto de 6 h, queda de rede, quebra, interrupção, "sem avanço"): retoma sozinho após uma espera crescente
+    (10 s, 1, 3, 10, 20 min). Se parou por "faltou uma etapa" ou há tarefa falha que não depende de você, reabre antes (= "Resolver sozinho").
+  - Travou (trabalhador vivo, nada escrito há 30 min; esperando cota ele pode ficar mudo até 3 h20): reinicia.
+  - Código novo do AutoDev (você ou eu melhoramos o harness): o trabalhador percebe ENTRE uma tarefa e outra, sai (evento reload_codigo) e o piloto
+    o sobe em segundos já com o código novo. Nunca no meio de uma tarefa.
+  - Disjuntor: 5 reinícios seguidos SEM nenhum progresso (nem tarefa concluída, nem requisito atendido) = pausa e explica o que não andou.
+    É o único caso em que a tela pede você ("Retomar mesmo assim").
+  - Botão Parar = decisão sua: pausa o piloto (ele não briga). Iniciar, Continuar, Reiniciar ou Retomar o religam. Botão Reiniciar (ao lado de
+    Parar, e em cada projeto do Orquestrador): para, espera sair e inicia de novo; a tarefa atual volta para a fila.
+  - Limite conhecido: o piloto mora no app (`autodev app`); com o app fechado ninguém vigia o trabalhador.
+
+CLAUDE COMO MOTOR OPCIONAL (autodev/claudemotor.py + claude_agent.py; botão Motores > Claude)
+  - Quem responde é o Claude Code desta máquina (`claude -p`), não o Claude revendido pelo agy (que só devolvia "Third-party quota reached").
+  - Conta, escolhida na tela: "Minha assinatura" (login já feito com `claude` + /login; sai do seu plano) ou "Chave de API" (cole uma sk-ant-…;
+    paga por token, teto de US$ 1 por chamada; guardada em ~/.autodev/anthropic.json, 600). "Testar conexão" faz uma chamada real e mostra o erro.
+  - Desligado por padrão = zero Claude: nenhuma cadeia o inclui, nenhum ping e nenhum token.
+  - Ligado, modo economia: avalia requisitos e tria falhas; no código só entra como 2º degrau; nunca em teste nem pesquisa. Modo forte: também vai
+    na frente no código e avalia com esforço alto. Modelo Sonnet 5.5; Opus nunca. Se não houver outro motor, ele trabalha sozinho.
+  - Teto diário medido (padrão 1,2 M tokens novos/24 h; leitura de cache não conta). A tela mostra também o uso real do plano (5 h e semana), que
+    o próprio Claude Code informa.
+  - Limite do plano: espera até o reset informado. Login/chave recusados: sai das cadeias por 1 h, com o erro à vista.
+  - Ferramentas no worktree (ler, editar, buscar, shell) rodam sem pedir confirmação, como nos outros motores; o resto é negado.
+
+TELA DE MOTORES (autodev/app/ui.html): janela estilo macOS com Visão geral, Claude, DeepSeek, SenseNova, Groq e Execução. Não há mais
+interruptor do Gemini; se a opção antiga estiver ligada (instalação nova), a Visão geral oferece "Desligar".
+
+CARD DE MOTORES E CONSUMO (barra lateral do app)
+  Motores: uma linha por motor, estado em PALAVRA + COR (Pronto verde, Pausado/Pouco saldo âmbar, Sem saldo/Sem cota vermelho, Trabalhando azul)
+  e quantos estão prontos no topo. Claude no teto do dia aparece Pausado (antes parecia normal). Clique abre a janela de Motores.
+  Consumo em 7 dias: barra com uma cor fixa por motor e legenda. Clique abre totais, barras por motor/modelo, por dia e o limite opcional.
+  Em janela baixa o card encolhe (esconde explicação de quem está pronto e a barra) para a lista de projetos não sumir.
+
+GEMINI DESLIGADO = NUNCA CHAMADO (autodev/agent.py: _without_gemini)
+  Com a assinatura cancelada, nenhum `gemini-*` entra em cadeia, nem quando o motor principal fica sem saldo; avisos antigos dele saem do
+  histórico e o registro passa a levar quem de fato respondeu. Sem nenhum motor livre, espera (falha de ambiente, não da tarefa).
+
+PAINEL LATERAL (autodev/app/ui.html; test_ui_panel.py)
+  - Abas com nome e contagem do que ainda falta: Resumo, Tarefas, Requisitos, Sugestões, Memória.
+  - Resumo: o que faz agora, quanto do pedido está pronto, números clicáveis e por que tarefas falharam.
+  - Tarefas e Requisitos abrem no que falta; o resto fica em filtros e busca. Situação em português + cor.
+  - "Ir ao início" / "Ir ao fim" fixos no rodapé do painel.
+  - Suíte do produto já vermelha antes da tarefa aparece com esse nome, não como "Rede instável" (diagnose.py).
+
+JANELAS (autodev/app/ui.html; test_ui_modal.py)
+  - Toda janela fecha clicando fora (ou Esc); o X fica fixo no canto de cima. Na confirmação, clicar fora é Cancelar.
+
+TELA LEVE (autodev/app/ui.html + server.py + store.py; test_ui_light.py)
+  - A lista de tarefas vai sem o texto longo (goal/spec); o detalhe continua completo ao clicar na tarefa.
+  - /api/state responde 304 quando só o relógio mudou; a tela só refaz o bloco cujo conteúdo mudou.
+  - Aba escondida consulta de 10 em 10 s (o aviso de "terminou" continua); ao voltar, atualiza na hora.
+  - O que gira ou pisca anda em passos; anel pulsante e listras animadas (enfeite) ficaram parados.
+  - tasks.json só é interpretado de novo quando muda. Não volte a pôr texto longo no /api/state nem animação lisa sem fim.
+
+SAÍDA DOS TESTES (autodev/verify.py): capturada em arquivo, não em pipe; por pipe o Node cortava em 64 KB e o AutoDev lia "0/0 testes".
+
+NODE (autodev/toolchain.py): o app aberto pelo ícone não lê o .bashrc. Se o node do PATH for anterior ao 18 (sem `node --test`), o AutoDev usa o do nvm (o `nvm alias default`; sem ele, o mais novo).
+
+ACERTO DO EXECUTOR (01/12) — defeitos do próprio AutoDev que derrubavam a taxa de acerto; teste: autodev/tests/test_acerto.py
+   1. Retorno de erro mostra os testes que falharam (nomes primeiro, depois esperado/obtido). Antes ia lista de testes que PASSARAM.
+   2. Saída de teste citando "503", "rate limit" etc. não é mais tratada como falha de ambiente.
+   3. Chamada cortada (tempo, passos, laço, orçamento) que escreveu algo é testada; se passar, entra.
+   4. Suíte vermelha roda uma segunda vez; se passar, registra o evento "suite_instavel" com os nomes e guarda as 2 rodadas na evidência.
+   5. Arquivos que a própria suíte cria no worktree são apagados; pasta temporária (algo-b80En5) em tests/ não entra no commit.
+   6. modelmem.forget(prefixo, fase) e groqbrain.forget(motor, fase): zeram medida contaminada.
+   7. Vigia de laço compara os argumentos inteiros: várias edições certas no mesmo arquivo não são mais cortadas.
+   8. Servidor em segundo plano não segura o comando até 300 s; o que sobrar é encerrado no fim da chamada.
+   9. Saída grande de teste rodado pelo agente chega resumida (falhas + contagens), não cortada no meio.
+  10. Leitura de arquivo grande é um trecho contínuo e diz o offset para continuar.
+
+HARNESS PARA MODELO FRACO (01/12)
+- "Terminei" é conferido na hora (teste da tarefa + suíte); se falhar, o erro volta para a mesma conversa (até 3 vezes).
+- edit_file tolera diferença de espaço/indentação, mostra o trecho mais parecido e recusa edição que quebra a sintaxe.
+- Teste que importa função ainda não criada vale; teste frágil (git, node --test dentro, linha de import) volta para correção.
+- SenseNova: raciocínio mantido entre os passos; implementar tem 1,5x de tempo.
+- Prazo da chamada esgotado vira "timeout" (antes: "rede instável" e recomeço do zero, sem contar tentativa).
+- Histórico: eventos "portao" e "teste_recusado".
+
+PROVA A/B (mesmas tarefas, mesmo modelo, duas versões do AutoDev; não grava na memória de acertos)
+  python3 -B -m autodev.bench projetos/<nome> --antes PASTA --depois PASTA --saida ~/.autodev/bench/<nome> -n 20
+  python3 -B -m autodev.bench projetos/<nome> --saida ~/.autodev/bench/<nome> --relatorio
+
+RODAR O PRODUTO DE QUALQUER PROJETO (project.detect_product, play.py)
+  O botão "Rodar produto" do painel aparece em todo projeto que tem algo para abrir: servidor node + páginas (tipo web), servidor python +
+  páginas ou só .html (tipo web-lite). A descoberta é feita ao carregar o projeto, sem escrever no autodev.json; "product": false desliga e um
+  "product" escrito pelo dono vale mais. Projeto criado depois ganha o botão quando o primeiro servidor/página aparece.
+  autodev play --list | autodev play | autodev play <nome> [--no-browser]   sobe o produto de cada projeto (Ctrl+C desliga tudo).
+
+CHAVES: VER, COPIAR, BAIXAR (keyvault.py)
+  Motores > Adicionar chaves > "Levar as chaves com você": Baixar todas as chaves (.txt/.json) e Copiar todas; em cada chave, Mostrar e Copiar.
+  O .txt pode ser colado inteiro em "Adicionar chaves" em outra máquina. Só a tela do próprio app lê (POST /api/keys/export, cabeçalho
+  x-autodev-intent: export-keys, Host local, sem cache, nada em log). A visão normal continua mascarada.
+
+MONTAR O REPOSITÓRIO / SITE (release.py)
+  autodev release --out ../autodev-repo   gera README, launchers/ (Linux .sh e Windows .bat via WSL), site/ (página de download para o Netlify),
+  site/downloads/ (.tar.gz, .zip, SHA256SUMS.txt) e netlify.toml. Recusa montar se achar chave/caminho pessoal; preserva o .git.

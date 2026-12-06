@@ -1,0 +1,17 @@
+# Publica só a pasta "site" (página de download). Nada de servidor: o AutoDev roda na máquina de quem baixa.
+[build]
+  publish = "site"
+
+[[headers]]
+  for = "/downloads/*"
+  [headers.values]
+    Content-Disposition = "attachment"
+    X-Content-Type-Options = "nosniff"
+    Cache-Control = "public, max-age=300"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"

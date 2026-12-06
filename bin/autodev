@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Funciona também via symlink (ex.: ~/.local/bin/autodev -> .../bin/autodev)
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+export PYTHONPATH="$(dirname "$(dirname "$SELF")"):$PYTHONPATH"
+exec python3 -m autodev.cli "$@"
