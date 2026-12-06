@@ -134,7 +134,8 @@ def cmd_play(a):
 
 def cmd_app(a):
     from .app.server import serve
-    serve(port=a.port, open_browser=not a.no_browser, auto=not a.no_auto)
+    kw = {"root": Path(a.root).resolve()} if a.root else {}
+    serve(port=a.port, open_browser=not a.no_browser, auto=not a.no_auto, **kw)
 
 
 def cmd_report(p, a):
@@ -278,6 +279,7 @@ def main(argv=None):
     sub.add_parser("tasks", help="lista tarefas")
     s = sub.add_parser("app", help="abre o aplicativo (painel ao vivo, 1 clique)"); s.add_argument("--port", type=int, default=0, help="0 = automática")
     s.add_argument("--no-browser", action="store_true"); s.add_argument("--no-auto", action="store_true", help="não retoma o trabalho sozinho ao abrir")
+    s.add_argument("--root", default=None, help="raiz com a pasta projetos/ (padrão: a deste AutoDev)")
     s = sub.add_parser("play", help="sobe o PRODUTO de cada projeto (testar tudo de uma vez); sem nome = todos")
     s.add_argument("names", nargs="*"); s.add_argument("--list", action="store_true", help="só lista quem tem produto para abrir"); s.add_argument("--no-browser", action="store_true")
     s = sub.add_parser("release", help="monta a pasta-repositório do AutoDev (README, lançadores Linux/Windows, site para o Netlify, pacotes)")

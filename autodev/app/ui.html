@@ -76,7 +76,8 @@ body.noside #side{margin-left:-272px}
 .folder .c{font-size:11px;color:var(--mut);margin-top:3px;display:flex;gap:8px}.folder .c span{white-space:nowrap}
 .mini{height:3px;background:#ffffff0d;border-radius:3px;margin-top:6px;overflow:hidden}.mini i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--ok));border-radius:3px;transition:width .6s var(--ease)}
 .folder.running .mini i{background-image:repeating-linear-gradient(135deg,#ffffff30 0 6px,#0000 6px 12px),linear-gradient(90deg,var(--acc),var(--ok));background-size:28px 100%,100% 100%}
-#sidefoot{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:6px;align-items:center}
+#sidefoot{padding:10px 12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#sidefoot #reopen{flex:1 0 100%;justify-content:center}
 /* ---------- topo ---------- */
 #main{flex:1;display:flex;flex-direction:column;min-width:0}
 #lost{display:none;background:var(--warn-bg);color:var(--warn);text-align:center;padding:6px;font-size:12.5px;border-bottom:1px solid #ff9f0a33}
@@ -311,7 +312,7 @@ dialog h2{margin:0 0 8px;font-size:18px;display:flex;align-items:center;gap:10px
   <div id="folders"></div>
   <div id="credits" role="button" tabindex="0" hidden aria-label="Créditos de cada motor. Clique para abrir os motores."></div>
   <div id="usage" role="button" tabindex="0" hidden aria-label="Tokens usados nos últimos 7 dias. Clique para detalhes."><div class="chead"><span>Consumo em 7 dias</span><span class="uv" id="uval">—</span></div><div class="ubar" id="ubar"></div><div class="ul" id="ulab"></div><div class="uw" id="uwarn" hidden></div></div>
-  <div id="sidefoot"><button id="doc" class="btn ghost sm"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg><span>Diagnóstico</span></button><button id="beng" class="btn ghost sm" data-tip="Claude, DeepSeek, SenseNova, Groq, chaves e execução"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span>Motores</span></button></div>
+  <div id="sidefoot"><button id="doc" class="btn ghost sm"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg><span>Diagnóstico</span></button><button id="beng" class="btn ghost sm" data-tip="Claude, DeepSeek, SenseNova, Groq, chaves e execução"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span>Motores</span></button><button id="reopen" class="btn ghost sm" data-tip="Reinicia o app e carrega o código novo; os projetos em andamento continuam rodando"><svg class="i" aria-hidden="true"><use href="#i-retry"/></svg><span>Reabrir app</span></button></div>
 </aside>
 
 <div id="main">
@@ -1130,6 +1131,16 @@ $("bfold").onclick = () => api("/api/open-folder", {p: P});
 $("bbox").onclick = async () => { const bb = $("bbox"); bb.classList.add("busy"); const r = await api("/api/blackbox", {p: P, reason: "manual"}); bb.classList.remove("busy");
   if (r.file) { modal(b => { b.appendChild(h2("box", "Caixa-preta salva")); b.appendChild(el("p", "mono", r.file)); const a = btn("Baixar .zip", "download", "primary"); const l = document.createElement("a"); l.href = "/api/blackbox/download?p=" + encodeURIComponent(P) + "&file=" + encodeURIComponent(r.file); l.style.textDecoration = "none"; l.appendChild(a); b.append(l, el("p", "mut", "Dentro: LEIA-PRIMEIRO.md. Gerada sozinha também quando uma tarefa falha, o AutoDev quebra ou alguém manda feedback.")); }); } else toast(r.erro || "falhou"); };
 $("brm").onclick = async () => { if (!P || !await ask("Tirar '" + P + "' da lista?", "Os arquivos não são apagados.", "Tirar da lista", true)) return; const r = await api("/api/remove-folder", {p: P}); if (r.ok === false) return toast(r.erro); P = ""; loadFolders.sig = ""; resetTimeline(); await loadFolders(); if (P) selectFolder(P); };
+$("reopen").onclick = async () => {        // o app se reinicia (mesma porta); esta aba espera o app NOVO responder e recarrega sozinha
+  const b = $("reopen"); if (b.disabled) return; b.disabled = true;
+  const antes = (await api("/api/ping")).started; let r;
+  try { r = await (await fetch("/api/app/reopen", {method: "POST", headers: {"content-type": "application/json", "x-autodev-intent": "reopen-app"}, body: "{}"})).json(); }
+  catch (e) { r = {ok: false, erro: "sem resposta do app: " + e}; }
+  if (!r.ok) { b.disabled = false; toast(r.erro || "não consegui reabrir o app"); return; }
+  toast("Reabrindo o app… a tela recarrega sozinha", "info", "retry");
+  for (let i = 0; i < 80; i++) { await new Promise(x => setTimeout(x, 500)); const p = await api("/api/ping"); if (p.autodev && p.started !== antes) { location.replace(location.pathname); return; } }
+  b.disabled = false; toast("O app não voltou em 40 s. Feche e abra pelo ícone do AutoDev.");
+};
 $("doc").onclick = async () => { const d = await api("/api/doctor"); modal(b => { b.appendChild(h2("gauge", "Diagnóstico do ambiente")); b.appendChild(el("pre", "big", JSON.stringify(d, null, 2))); }); };
 addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openFolderDialog(); } });
 

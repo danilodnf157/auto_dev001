@@ -3,6 +3,8 @@ APLICATIVO (1 clique) — no estilo do harness do DeepSeek: pastas à esquerda, 
   RETOMA sozinho o trabalho pendente. Se já estiver aberto, só traz o navegador de volta.
   Porta: usa a 47831; se outro programa estiver nela, escolhe a próxima livre sozinho (nunca morre por isso).
   Se mesmo assim não abrir, aparece um aviso na tela com o motivo; o log fica em ~/.autodev/app.log.
+  Botão "Reabrir app" (rodapé da barra lateral): reinicia o app na mesma porta para carregar código novo; a aba recarrega sozinha
+  e os projetos em andamento continuam rodando. `autodev app --root PASTA` usa outra raiz de projetos.
   Cada PASTA é um projeto (＋ Abrir pasta: escolha uma existente ou digite o caminho de uma nova). A conversa mostra
   suas ideias, cartões por agente (testador/construtor/pesquisador/avaliador) com cada ferramenta ao vivo, e os eventos.
   O painel mostra AO VIVO: cada ferramenta que o agente usa (comando, arquivo lido/escrito, saída), as respostas do modelo

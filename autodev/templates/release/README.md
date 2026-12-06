@@ -17,7 +17,7 @@ Laço autônomo de desenvolvimento que roda **na sua máquina**. Você descreve 
 7. [Comandos](#comandos)
 8. [Regras que o código impõe](#regras-que-o-código-impõe)
 9. [Onde ficam as coisas](#onde-ficam-as-coisas)
-10. [Publicar a página de download no Netlify](#publicar-a-página-de-download-no-netlify) (link de download automático, variáveis `REPO_URL` e outras)
+10. [Publicar a página de download no Netlify](#publicar-a-página-de-download-no-netlify) (inclui [Subir para o GitHub](#subir-para-o-github), link de download automático, variáveis `REPO_URL` e outras)
 11. [Comunidade open source](#comunidade-open-source)
 12. [Gerar esta pasta de novo](#gerar-esta-pasta-de-novo)
 13. [Testes](#testes)
@@ -115,6 +115,7 @@ Não foi testado. Python 3.10+, git e `./launchers/Iniciar-AutoDev.sh` devem fun
 3. **Abrir pasta**: escolha uma pasta de projeto existente (ela vira projeto AutoDev na hora) ou digite o caminho de uma nova.
 4. Escreva a ideia na caixa de baixo e envie. O AutoDev planeja e trabalha sozinho; acompanhe ao vivo.
 5. Clique **Rodar produto** (botão no topo do projeto) para abrir o que foi construído no navegador.
+6. Atualizou o AutoDev (`git pull`) ou mexeu no código? Clique **Reabrir app** (rodapé da barra lateral): o app reinicia na mesma porta, a aba recarrega sozinha e os projetos em andamento continuam rodando. O **Rodar produto** aberto pelo app é fechado (é só abrir de novo).
 
 Pela linha de comando é o mesmo caminho: `autodev init ./meu-projeto`, `autodev -C ./meu-projeto do "uma ideia"`, `autodev -C ./meu-projeto status`.
 
@@ -237,6 +238,21 @@ Dados fora do repositório (nunca vão para o git):
 
 O site (`site/`) é **HTML estático**: início com downloads, **manual completo** (instalar no Linux e no Windows, chaves, produtos, solução de problemas) e página da **comunidade**. Sem servidor, sem banco, sem cookies, sem coleta.
 
+### Subir para o GitHub
+
+No site do GitHub crie um repositório **vazio** (sem README, sem licença, sem .gitignore: o repositório já traz os três). Depois, dentro desta pasta:
+
+```bash
+git remote add origin https://github.com/SEU_USUARIO/SEU_REPOSITORIO.git
+git branch -M main
+git push -u origin main
+```
+
+- Na primeira vez o GitHub pede login: use seu usuário e um **token de acesso pessoal** como senha (GitHub > Settings > Developer settings > Personal access tokens, permissão `repo`), ou uma chave SSH (`git@github.com:SEU_USUARIO/SEU_REPOSITORIO.git` no lugar do endereço https).
+- Erro `remote origin already exists`: troque o endereço com `git remote set-url origin <endereço>`.
+- Erro `rejected` / `fetch first`: o repositório do GitHub não estava vazio. Não force: faça `git pull origin main --allow-unrelated-histories`, resolva o que o git mostrar e envie de novo.
+- Daqui em diante, a cada atualização: `git add -A && git commit -m "o que mudou" && git push`. O Netlify republica sozinho.
+
 ### O link de download que se atualiza sozinho (o "organismo vivo")
 
 ```
@@ -257,7 +273,7 @@ Nenhum pacote fica guardado no git, então **não existe link velho**: mudou o c
 
 ### Passo a passo (uma vez; nada é publicado sem você)
 
-1. **Suba o repositório no GitHub** (público, para a comunidade): `git remote add origin https://github.com/SEU_USUARIO/autodev.git && git push -u origin main`.
+1. **Suba o repositório no GitHub** (público, para a comunidade): veja [Subir para o GitHub](#subir-para-o-github) logo abaixo.
 2. No Netlify: **Add new site > Import an existing project > GitHub** e escolha o repositório. **Não preencha nada**: o `netlify.toml` já traz o comando de build e a pasta publicada (`dist`).
 3. Em **Site configuration > Environment variables**, crie as variáveis abaixo (a principal é `REPO_URL`) e faça um novo deploy (**Deploys > Trigger deploy**).
 4. Pronto: a partir daí, cada `git push` publica sozinho.
@@ -337,6 +353,7 @@ A suíte cobre o laço, os motores (com servidores de mentira, sem gastar um cen
 | Sintoma | O que fazer |
 |---|---|
 | "FALTA: Python 3.10" | instale pelo gerenciador da sua distribuição (o lançador mostra o comando) |
+| Mudei o código / atualizei e a tela está velha | botão **Reabrir app** (rodapé da barra lateral). Se o app é antigo e não tem o botão, feche e abra uma vez pelo ícone |
 | O painel não abre | `tail -n 30 ~/.autodev/app.log`; a porta 47831 pode estar ocupada (o AutoDev usa a próxima livre — veja a porta em `~/.autodev/app.json`) |
 | Windows: nada acontece ao dar dois cliques | confirme o WSL2 (`wsl -l -v` num terminal) e que o Ubuntu foi aberto uma vez; veja `LEIA-ME-WINDOWS.txt` |
 | **Rodar produto** não aparece | o projeto não tem página `.html` nem servidor para abrir; ou o `autodev.json` tem `"product": false`; ou escreva o `serve_cmd` à mão |

@@ -67,6 +67,7 @@ def _read_from(path: Path, offset: int, first_tail: int = 60000, cap: int = 4000
 class Harness:
     def __init__(self, root: Path = ROOT):
         self.root = root
+        self.on_reopen = None          # preenchido por serve(): pede ao servidor para terminar e se relançar
         self.procs: Dict[str, subprocess.Popen] = {}
         self.fb_dir = home() / "harness" / "feedback"
         self.err_log = home() / "harness" / "ui-errors.log"
@@ -648,7 +649,7 @@ def make_handler(h: Harness):
                     self.send_response(200); self.send_header("content-type", "image/gif"); self.send_header("content-length", str(len(data)))
                     self.end_headers(); self.wfile.write(data); return
                 if method == "GET" and path == "/api/ping":
-                    return self._json({"autodev": True, "pid": os.getpid()})
+                    return self._json({"autodev": True, "pid": os.getpid(), "started": STARTED})
                 if method == "GET" and path == "/api/projects":
                     out = []
                     for name, d in h.projects().items():
@@ -709,6 +710,13 @@ def make_handler(h: Harness):
                     b = self._body(); return self._json(h.start(b["p"], (b.get("idea") or "").strip() or None))
                 if method == "POST" and path == "/api/suggest":
                     b = self._body(); return self._json(h.suggest(b["p"], b.get("text") or ""))
+                if method == "POST" and path == "/api/app/reopen":      # "Reabrir app": o app se reinicia (veja serve); runners dos projetos seguem vivos
+                    if not reopen_allowed(self.headers.get("host", ""), self.headers.get("x-autodev-intent", ""), self.server.server_address[1]):
+                        return self._json({"ok": False, "erro": "pedido recusado: só a tela do AutoDev, neste computador, pode reabrir o app"}, 403)
+                    if not h.on_reopen:
+                        return self._json({"ok": False, "erro": "este app não sabe se reabrir (foi aberto de outro jeito); feche e abra pelo ícone"})
+                    h.on_reopen()
+                    return self._json({"ok": True})
                 if method == "POST" and path == "/api/keys/export":     # as chaves inteiras, só para a tela do próprio app (veja keyvault.py)
                     if not keyvault.request_ok(self.headers.get("host", ""), self.headers.get("x-autodev-intent", ""), self.server.server_address[1]):
                         return self._json({"ok": False, "erro": "pedido recusado: só a tela do AutoDev, neste computador, pode ler as chaves"}, 403)
@@ -778,6 +786,17 @@ def make_handler(h: Harness):
 
 
 DEFAULT_PORT = 47831          # incomum de propósito: portas como 3000/8000/8765 já são de outros programas
+REOPEN_INTENT = "reopen-app"  # cabeçalho que só a tela do próprio app manda (outra página, em outro site, não consegue reiniciar o app)
+STARTED = time.time()         # marca desta execução: a tela espera ela MUDAR para saber que o app novo subiu
+
+
+def relaunch_argv(port: int, auto: bool, root: Path) -> List[str]:
+    """Comando que recoloca o app de pé do jeito que estava: mesma porta (a aba aberta reconecta sozinha), mesma raiz, sem abrir outra aba."""
+    return [sys.executable, "-m", "autodev.cli", "app", "--port", str(port), "--no-browser", "--root", str(root)] + ([] if auto else ["--no-auto"])
+
+
+def reopen_allowed(host: str, intent: str, port: int) -> bool:
+    return intent == REOPEN_INTENT and (host or "").lower() in (f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}")
 
 
 def port_file() -> Path:
@@ -841,6 +860,12 @@ def serve(port: int = 0, open_browser: bool = True, auto: bool = True, root: Pat
     h.pinger.start()
     srv, real = _bind(h, port or DEFAULT_PORT)
     srv.daemon_threads = True
+    reopen: List[bool] = []
+
+    def _on_reopen() -> None:
+        reopen.append(True)
+        threading.Timer(0.4, srv.shutdown).start()           # depois de responder ao clique; shutdown() não pode ser chamado de dentro do laço
+    h.on_reopen = _on_reopen
     port_file().parent.mkdir(parents=True, exist_ok=True)
     port_file().write_text(json.dumps({"port": real, "pid": os.getpid(), "started": time.time()}))
     url = f"http://127.0.0.1:{real}/{q}"
@@ -862,3 +887,9 @@ def serve(port: int = 0, open_browser: bool = True, auto: bool = True, root: Pat
                 port_file().unlink()
         except Exception:
             pass
+    if reopen:                                   # exec: o MESMO processo vira o app novo (quem abriu o app continua dono dele; log e terminal seguem)
+        os.chdir(PKG_PARENT)
+        os.environ["PYTHONPATH"] = str(PKG_PARENT) + os.pathsep + os.environ.get("PYTHONPATH", "")
+        argv = relaunch_argv(real, auto, root)
+        print("AutoDev: reabrindo…", flush=True)
+        os.execv(argv[0], argv)
