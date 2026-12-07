@@ -9,6 +9,9 @@ from autodev.engines.base import classify_infra
 
 # (regex no erro, categoria, título, explicação, o que o AutoDev faz sozinho, precisa de você?)
 RULES = [
+    (r"sem progresso: \d+ ciclos", "estagnou", "O agente editava e testava sem passar nenhum teste a mais",
+     "O vigia de progresso encerrou a chamada: vários ciclos seguidos de editar e testar não diminuíram as falhas.",
+     "Passar a tarefa ao próximo modelo da escada, com o que falhou; se nenhum resolver, o triagista divide a tarefa.", False),
     (r"laço detectado", "laco", "O agente travou repetindo o mesmo comando",
      "O modelo executor ficou rodando o mesmo comando com a mesma saída e foi interrompido por segurança.",
      "Reabrir a tarefa com a memória do que já falhou; se repetir, o triagista divide a tarefa.", False),

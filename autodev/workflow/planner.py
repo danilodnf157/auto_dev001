@@ -206,11 +206,22 @@ def _ask(project, store, agent, prompt: str, label: str, validator: Callable[[Di
     errs: List[str] = ["sem resposta"]
     data: Dict[str, Any] = {}
     cur = prompt
+
+    def gate(text: str) -> Optional[str]:
+        """O JSON é conferido DENTRO da chamada: recusado, o modelo corrige na mesma conversa em vez de outra chamada reexplorar o projeto do zero."""
+        try:
+            problems = validator(extract_json(text))
+            why = ("O validador recusou o JSON:\n- " + "\n- ".join(problems[:12]) + "\nCorrija e responda de novo SÓ com o bloco ```json``` completo.") if problems else None
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            why = f"Sua resposta não trouxe um JSON válido ({str(e)[:160]}). Responda de novo SÓ com o bloco ```json``` pedido, completo."
+        store.event("portao", task=None, phase=label, ok=not why, motivo=(why or "")[:200])      # mede se conferir na conversa ajuda
+        return why
+
     for attempt in range(tries):
         model = claudemotor.model_for(project.cfg["models"]["plan"], label)       # Claude só onde rende (avaliar/triar) e se o dono ligou
         store.set_active(**{**store.active, "phase": label, "model": model})
         if hasattr(agent, "set_context"):
-            agent.set_context(phase=label, attempt=attempt + 1, task=None)
+            agent.set_context(phase=label, attempt=attempt + 1, task=None, gate=gate)
         try:
             res = agent.run(cur, project.dir, model, int(project.cfg["agent_timeout"] * LONG.get(label, 1)), on_event=_live_cb(store, model))
         finally:

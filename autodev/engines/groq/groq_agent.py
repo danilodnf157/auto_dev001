@@ -6,7 +6,9 @@ Regras por código:
   - cada chamada ao modelo usa a PRÓXIMA chave do rodízio; 429 -> chave em espera (tempo que o Groq informou) e troca na hora;
     401 -> chave marcada inválida; todas em espera -> resultado de cota (a política espera/volta ao Gemini);
   - 413 (pacote maior que o limite de tokens/min do plano) NÃO é cota: devolve falha explicativa e a política passa ao próximo modelo;
-  - vigia de laço (mesmo comando, mesma saída) e histórico enxugado para não estourar a janela de contexto."""
+  - vigia de laço (mesmo comando, mesma saída) e histórico enxugado para não estourar a janela de contexto;
+  - vigia de PROGRESSO: ciclos de editar e testar que não passam nenhum teste a mais encerram a chamada (o degrau seguinte assume);
+  - perto do limite de passos o modelo é mandado entregar o que já apurou (planejar/avaliar não perdem tudo no passo 80)."""
 from __future__ import annotations
 
 import json
@@ -33,6 +35,8 @@ READ_LINES = 400               # read_file sem offset/limit devolve no máximo i
 OUT_CAP = 8192                 # tokens de saída por chamada (fatia a saída: arquivos grandes são escritos em partes)
 CMD_TIMEOUT = 300
 MAX_GATE = 3                   # quantas vezes o "terminei" pode voltar para o modelo com o erro que o sistema mediu
+STALL_CYCLES = 5               # ciclos seguidos de editar+testar sem passar nenhum teste a mais (depois da 1ª rodada) encerram a chamada
+STEP_WRAP = 5                  # faltando estes passos para MAX_STEPS, o modelo é mandado entregar o resultado
 
 SYSTEM = ("Você é um agente de programação autônomo. Trabalhe SOMENTE no diretório atual, usando as ferramentas. "
           "Seja econômico: cada passo custa dinheiro. Use grep para achar antes de ler, leia só o trecho necessário (offset/limit), não releia arquivos que já leu, "
@@ -97,6 +101,14 @@ def _run_command(cwd: Path, command: str, bg: Optional[List[int]] = None) -> str
         f.seek(0)
         out = f.read().decode("utf-8", errors="replace")
     return (verify.runner_digest(out, TOOL_OUT) or _clip(out)) + late + f"\n[exit {p.returncode}]"
+
+
+def test_counts(out: str) -> Optional[Tuple[int, int]]:
+    """(passaram, falharam) quando a saída é de um runner de testes (TAP do node, pytest, unittest); None se não é."""
+    body = out.rsplit("\n[exit ", 1)
+    code = int(body[1].split("]")[0]) if len(body) == 2 and body[1].split("]")[0].lstrip("-").isdigit() else 0
+    total, passed, failed = verify.parse_counts(body[0], code)
+    return (passed, failed) if total > 0 else None
 
 
 def _kill(p: subprocess.Popen) -> None:
@@ -322,6 +334,7 @@ def _loop(prompt: str, cwd: Path, name: str, timeout: int, on_event: Optional[Ca
     cost = 0.0
     wrapped = False
     last_sig, repeats = None, 0
+    edited, stall, best = False, 0, None                   # vigia de progresso: editou desde o último teste? ciclos sem melhora, melhor (passaram, falharam)
     gate, gated = base.get_context().get("gate"), 0        # o runner confere o "terminei" por código (testes), na mesma conversa
     rfield = "reasoning_content" if keep_reasoning is True else (keep_reasoning or "")
     used = name
@@ -332,7 +345,7 @@ def _loop(prompt: str, cwd: Path, name: str, timeout: int, on_event: Optional[Ca
         r.model = prefix + used
         return r
 
-    for _ in range(MAX_STEPS):
+    for step in range(MAX_STEPS):
         if time.time() > deadline:
             return done(False, error=f"timeout de {timeout}s")
         if budget and cost >= HARD_BUDGET * budget:
@@ -343,6 +356,11 @@ def _loop(prompt: str, cwd: Path, name: str, timeout: int, on_event: Optional[Ca
             messages.append({"role": "user", "content": "O tempo está acabando. Pare de investigar AGORA e entregue o resultado final no formato pedido, com o que você já verificou "
                                                         "(o que não deu tempo de verificar, declare como não verificado)."})
             emit({"tipo": "cota", "resumo": f"{'orçamento' if budget and cost >= WRAP_AT * budget else 'tempo'} acabando ({int(WRAP_AT * 100)}%): pedi ao modelo para entregar o resultado agora"})
+        if not wrapped and step >= MAX_STEPS - STEP_WRAP:
+            wrapped = True                                          # sem isto o passo 80 jogava fora tudo o que planejar/avaliar já tinham apurado
+            messages.append({"role": "user", "content": f"Você está no limite de passos (faltam {MAX_STEPS - step}). Pare de investigar AGORA e entregue o resultado final "
+                                                        "no formato pedido, com o que você já verificou (o que não deu tempo de verificar, declare como não verificado)."})
+            emit({"tipo": "cota", "resumo": f"limite de passos chegando ({step}/{MAX_STEPS}): pedi ao modelo para entregar o resultado agora"})
         ts = time.time()
         data, tool_warn, fail = chat(messages, pool, deadline, emit)
         if fail is not None:
@@ -399,6 +417,7 @@ def _loop(prompt: str, cwd: Path, name: str, timeout: int, on_event: Optional[Ca
                     messages.append({"role": "user", "content": f"AINDA NÃO ESTÁ PRONTO. O sistema conferiu e achou isto:\n\n{problem}\n\nCorrija agora, com as ferramentas. "
                                                                 "Os arquivos que você já escreveu continuam na pasta."})
                     last_sig, repeats = None, 0
+                    stall, edited = 0, False                # o sistema mostrou o erro medido: a contagem de ciclos recomeça
                     continue
             return done(True, text)
         am = {"role": "assistant", "content": msg.get("content") or "", "tool_calls": [{"id": c.get("id", ""), "type": "function", "function": c.get("function") or {}} for c in calls]}
@@ -429,6 +448,20 @@ def _loop(prompt: str, cwd: Path, name: str, timeout: int, on_event: Optional[Ca
                     err = f"laço detectado: {repeats}x o mesmo comando com a mesma saída ({_target(tname, args)[:90]})"
                     emit({"tipo": "erro", "resumo": err})
                     return done(False, error=err)
+                if tname in ("write_file", "edit_file") and not out.startswith("ERRO"):
+                    edited = True
+                elif tname == "run_command" and (tc := test_counts(out)):
+                    better = best is None or tc[1] < best[1] or tc[0] > best[0]
+                    best = (max(tc[0], best[0]), min(tc[1], best[1])) if best else tc
+                    if tc[1] == 0 or better:
+                        stall = 0
+                    elif edited:
+                        stall += 1
+                    edited = False
+                    if stall >= STALL_CYCLES:
+                        err = f"sem progresso: {stall} ciclos de editar e testar sem passar nenhum teste a mais (melhor: {best[1]} falhas)"
+                        emit({"tipo": "erro", "resumo": err})
+                        return done(False, error=err)
             messages.append({"role": "tool", "tool_call_id": c.get("id", ""), "name": tname, "content": out})
         if _trim(messages, limit_chars):
             emit({"tipo": "cota", "resumo": "contexto enxuto: saídas antigas de ferramenta mascaradas em lote (o cache recomeça uma vez)"})

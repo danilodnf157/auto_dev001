@@ -15,7 +15,7 @@ STAGES = [("plan", "Planejar"), ("requisitos", "Extrair requisitos"), ("research
 LABEL = dict(STAGES)
 ORDER = {k: i for i, (k, _) in enumerate(STAGES)}
 
-CAUSES = {"laco": "Agente repetiu o mesmo comando", "passos": "Estourou o limite de passos", "timeout": "Estourou o tempo",
+CAUSES = {"estagnou": "Parou sem progresso (vigia)", "laco": "Agente repetiu o mesmo comando", "passos": "Estourou o limite de passos", "timeout": "Estourou o tempo",
           "infra": "Cota, rede ou modelo fora do ar", "sem_resultado": "Terminou sem resultado válido", "outro": "Outro erro"}
 DESTINOS = ("entregue", "desperdicio", "em_aberto", "coordenacao")
 WASTE_ALERT = 30            # % do gasto em tarefas que nunca entregaram: daqui para cima vira alerta
@@ -26,6 +26,8 @@ def cause_of(error: str) -> str:
     e = (error or "").lower()
     if not e.strip():
         return "sem_resultado"
+    if "sem progresso" in e:
+        return "estagnou"
     if "laço detectado" in e:
         return "laco"
     if "passos" in e:

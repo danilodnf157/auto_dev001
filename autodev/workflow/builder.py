@@ -125,9 +125,10 @@ class Builder:
 
         # --- 2) BUILDER: ciclos com escalonamento de modelo ---
         bmodels, apm = self._models("build", t), self.p.cfg["attempts_per_model"]
-        feedback, pend, cut = "", None, ""
+        feedback, pend, cut, skip = "", None, "", 0
         for i in range(apm * len(bmodels)):
-            model = bmodels[min(i // apm, len(bmodels) - 1)]
+            pos = i + skip                               # `skip`: tentativas puladas num degrau que empacou (vigia de progresso)
+            model = bmodels[min(pos // apm, len(bmodels) - 1)]
             self.store.update(tid, attempts=i + 1, model=agent.shown(model))
             if pend:
                 self._verdict("builder", pend, False); pend = None             # a tentativa anterior não passou nos testes
@@ -154,6 +155,9 @@ class Builder:
             pend = r
             if not r.ok:
                 feedback = f"agente falhou: {r.error}"
+                if r.error.startswith("sem progresso") and pos // apm < len(bmodels) - 1:
+                    skip += apm - pos % apm - 1            # o mesmo degrau de novo só repetiria os ciclos sem melhora: o próximo assume já
+                    self.log(f"  ↷ {model} empacou ({r.error[:90]}): o próximo degrau assume")
                 if not self._cut_but_changed(wt, r):
                     continue
                 cut = r.error[:200]
