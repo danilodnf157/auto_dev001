@@ -1,14 +1,14 @@
-// NAVEGAÇÃO entre telas (Projeto atual / Orquestrador) e a lista de PASTAS (projetos) da barra lateral.
+// NAVEGAÇÃO entre telas (Projeto atual / Orquestrador / Fluxo de tokens) e a lista de PASTAS (projetos) da barra lateral.
 // Faz parte de UM programa só (scripts clássicos carregados em ordem por index.html): as funções e `let/const` do topo são compartilhadas.
 "use strict";
 /* ---------- navegação entre telas ---------- */
 function setView(v, quiet){
   view = v; localStorage.setItem("view", v);
-  $("viewProj").hidden = v !== "proj"; $("viewOrch").hidden = v !== "orch";
-  $("navProj").classList.toggle("on", v === "proj"); $("navOrch").classList.toggle("on", v === "orch");
-  if (quiet) return; if (v === "orch") pollOrch(); else { poll(); pollTL(); }
+  $("viewProj").hidden = v !== "proj"; $("viewOrch").hidden = v !== "orch"; $("viewFlow").hidden = v !== "flow";
+  $("navProj").classList.toggle("on", v === "proj"); $("navOrch").classList.toggle("on", v === "orch"); $("navFlow").classList.toggle("on", v === "flow");
+  if (quiet) return; if (v === "orch") pollOrch(); else if (v === "flow") pollFlow(true); else { poll(); pollTL(); }
 }
-$("navProj").onclick = () => setView("proj"); $("navOrch").onclick = () => setView("orch");
+$("navProj").onclick = () => setView("proj"); $("navOrch").onclick = () => setView("orch"); $("navFlow").onclick = () => setView("flow");
 const PANE_INFO = {pv: ["Resumo", "Como o projeto está agora"], pt: ["Tarefas", "Os pedaços de trabalho, feitos um por vez"], pr: ["Requisitos", "O que o produto precisa fazer; só conta com prova"],
   ps: ["Sugestões", "O que você pediu pela caixa de baixo"], pm: ["Memória", "Decisões e regras lembradas em toda tarefa"]};
 function openPane(name){

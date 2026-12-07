@@ -99,6 +99,7 @@ Gerado das docstrings: para mudar uma linha, mude a docstring do módulo e rode 
 - `blackbox.py` — CAIXA-PRETA: um pacote .zip com TUDO que explica o que aconteceu (estado, eventos, ao vivo, transcrições, git, ambiente).
 - `builder.py` — CONSTRUIR uma tarefa: prompts do testador e do construtor, a escada de modelos, a checagem por código do que foi construído e o r…
 - `feedback.py` — Feedback de usuários -> tarefas de correção.
+- `flowmap.py` — MAPA DO FLUXO DE TOKENS: por projeto, quanto cada etapa (planejar, teste, construir, avaliar, triagem) gastou, quanto virou entre…
 - `git_ops.py` — GIT E WORKTREES do laço: cada tarefa roda num worktree descartável; aqui se cria, limpa, commita e protege testes.
 - `goal.py` — O MANDATO (`autodev do`): planejar → executar → avaliar em rodadas, mais a auditoria de UX periódica e a evidência final.
 - `handoff.py` — DOCUMENTOS GERADOS POR CÓDIGO a partir do disco: o HANDOFF.md (retomar sem perguntar nada) e o livro de motores MOTORES.md (o que…
@@ -133,7 +134,7 @@ Gerado das docstrings: para mudar uma linha, mude a docstring do módulo e rode 
 - `routes.py` — AS ROTAS HTTP do app: `make_handler(harness)` devolve o manipulador que liga cada URL a um método do Harness (JSON, estáticos, ev…
 - `runs.py` — CONTROLE DO TRABALHADOR de cada projeto: estado, iniciar, parar, reiniciar (carrega código novo), refazer tarefa e resolver pendê…
 - `server.py` — O APP (painel ao vivo): ponto de entrada estável.
-- `views.py` — O QUE A TELA LÊ: linha do tempo, estado, tarefa, transcrição, diagnóstico e caixas-pretas.
+- `views.py` — O QUE A TELA LÊ: linha do tempo, estado, tarefa, transcrição, diagnóstico, caixas-pretas e o mapa do fluxo de tokens.
 
 <!-- MAPA:FIM -->
 

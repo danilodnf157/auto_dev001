@@ -1,5 +1,7 @@
 MAPA DO CÓDIGO: `autodev map` imprime cada pasta e módulo numa linha (das docstrings); `autodev map --write` atualiza o bloco do ARCHITECTURE.md.
   A arquitetura (camadas, caminho de uma tarefa, onde mexer) está em ARCHITECTURE.md; autodev/tests/test_architecture.py faz a regra valer.
+FLUXO DE TOKENS: `autodev flow [--days 7] [--json]` (ou a tela "Fluxo de tokens" do app) mostra, em cada projeto, quanto cada etapa gastou, quanto virou entrega,
+  quanto foi desperdício e por quê. Use antes e depois de mexer no harness para medir se ficou mais barato por entrega.
 
 APLICATIVO (1 clique) — no estilo do harness do DeepSeek: pastas à esquerda, conversa ao centro
   Ícone "AutoDev" na Área de Trabalho (ou `autodev-app` / `autodev app` no terminal) abre o painel no navegador e

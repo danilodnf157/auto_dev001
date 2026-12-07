@@ -209,5 +209,25 @@ class ZerarHistoricoTest(unittest.TestCase):                             # 6
         self.assertIn("claude", led["builder"])
 
 
+class BytecodeNaoEhMudancaDeTesteTest(unittest.TestCase):
+    """Repositório que versiona tests/__pycache__: rodar a suíte reescreve o .pyc; isso não é o modelo mexendo em teste (o portão acusava e desfazia)."""
+    def test_pyc_alterado_nao_vira_teste_descartado(self):
+        from types import SimpleNamespace
+        from autodev.workflow.git_ops import GitOps
+        with tempfile.TemporaryDirectory() as t:
+            wt = Path(t)
+            (wt / "tests" / "__pycache__").mkdir(parents=True)
+            (wt / "tests" / "test_a.py").write_text("x = 1\n")
+            (wt / "tests" / "__pycache__" / "test_a.cpython-310.pyc").write_bytes(b"velho")
+            g = lambda *a: subprocess.run(["git", "-C", str(wt), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout
+            g("init", "-q"); g("add", "-A"); g("commit", "-qm", "base")
+            ref = g("rev-parse", "HEAD").strip()
+            (wt / "tests" / "__pycache__" / "test_a.cpython-310.pyc").write_bytes(b"novo, da suite")
+            (wt / "tests" / "test_a.py").write_text("x = 2\n")
+            ops = GitOps(); ops.p = SimpleNamespace(rel=Path("."), cfg={"test_dirs": ["tests"]})
+            self.assertEqual(ops._protect_tests(wt, wt, ref), ["tests/test_a.py"])         # só o teste de verdade é desfeito e citado
+            self.assertEqual((wt / "tests" / "test_a.py").read_text(), "x = 1\n")
+
+
 if __name__ == "__main__":
     unittest.main()

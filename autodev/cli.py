@@ -22,7 +22,7 @@ from autodev.workflow.runner import Runner
 ICON = {"pending": "·", "running": "▶", "done": "✓", "failed": "✗", "dropped": "⊘"}
 COLOR = {"pending": "\033[33m", "running": "\033[34m", "done": "\033[32m", "failed": "\033[31m", "dropped": "\033[90m"}
 R = "\033[0m"
-KNOWN = {"app", "play", "map", "shims", "ui", "release", "memory", "bundle", "feedback", "report", "check", "init", "plan", "run", "do", "study", "status", "dashboard", "tasks", "verify", "retry", "drop", "use", "-h", "--help"}
+KNOWN = {"app", "play", "map", "flow", "shims", "ui", "release", "memory", "bundle", "feedback", "report", "check", "init", "plan", "run", "do", "study", "status", "dashboard", "tasks", "verify", "retry", "drop", "use", "-h", "--help"}
 
 
 def render_status(p: Project, store: Store, events: int = 8) -> str:
@@ -146,6 +146,25 @@ def cmd_shims(a):
         done = legacy.write_shims(PKG_DIR); print(f"✓ {len(done)} ponteiro(s) escrito(s) em {PKG_DIR}"); return 0
     have = [p.stem for p in PKG_DIR.glob("*.py") if legacy.is_shim(p)]
     print(f"{len(have)} ponteiro(s) de caminho antigo presente(s): {', '.join(have) or '-'}"); return 0
+
+
+def cmd_flow(a):
+    """Mapa do fluxo de tokens de todos os projetos: etapa por etapa, entrega x desperdício e por quê (o mesmo da tela Fluxo de tokens)."""
+    from autodev.core.project import known_projects
+    from autodev.paths import REPO_ROOT
+    from autodev.workflow import flowmap
+    dirs = {}
+    for name, d in known_projects(REPO_ROOT).items():
+        try:
+            dirs[name] = Project(d).state_dir
+        except ProjectError:
+            pass
+    o = flowmap.overview(dirs, time.time() - a.days * 86400 if a.days > 0 else None)
+    if a.json:
+        print(json.dumps(o, ensure_ascii=False, indent=1))
+    else:
+        flowmap.print_overview(o)
+    return 0
 
 
 def cmd_map(a):
@@ -317,6 +336,7 @@ def main(argv=None):
     s = sub.add_parser("bundle", help="gera a CAIXA-PRETA (.zip com tudo para diagnóstico)"); s.add_argument("--reason", default="manual")
     s = sub.add_parser("report", help="relatório de diagnóstico (eventos + transcrições) para o mantenedor"); s.add_argument("--print", action="store_true")
     s = sub.add_parser("shims", help="ponteiros transitórios dos caminhos antigos (--write / --remove)"); s.add_argument("--write", action="store_true"); s.add_argument("--remove", action="store_true")
+    s = sub.add_parser("flow", help="mapa do fluxo de tokens de todos os projetos (etapas, entrega x desperdício, causas)"); s.add_argument("--days", type=float, default=0, help="só os últimos N dias (padrão: tudo)"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("map", help="mapa do código (cada pasta e módulo numa linha, das docstrings)"); s.add_argument("--write", action="store_true", help="atualiza o bloco do ARCHITECTURE.md")
     s = sub.add_parser("ui", help="mede a interface do produto rodando (celular/tablet/desktop)"); s.add_argument("--apply", action="store_true", help="instala antes a base autodev-ui.css/js"); s.add_argument("--only", default="", help="tipos de achado separados por vírgula"); s.add_argument("--page", default=None, help="mede só esta página (ex.: /)"); s.add_argument("--json", action="store_true"); s.add_argument("--tasks", action="store_true", help="cria as tarefas de conserto (use com o laço parado)")
     s = sub.add_parser("check", help="confere as regras imutáveis"); s.add_argument("--fix", action="store_true"); s.add_argument("--apply", action="store_true", help="instala por código o painel de erros visíveis (idempotente) nas páginas que não o têm")
@@ -356,6 +376,8 @@ def main(argv=None):
             return cmd_release(a)
         if a.cmd == "map":
             return cmd_map(a)
+        if a.cmd == "flow":
+            return cmd_flow(a)
         if a.cmd == "shims":
             return cmd_shims(a)
         p = proj = Project.find(Path(a.chdir) if a.chdir else None)

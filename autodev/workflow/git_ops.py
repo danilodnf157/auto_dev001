@@ -111,6 +111,8 @@ class GitOps:
                 st, _, path = ln.partition("\t")
                 if st.startswith("A"):
                     continue  # teste novo criado pelo builder: permitido (só soma)
+                if "__pycache__/" in path or path.endswith(".pyc"):
+                    continue  # bytecode reescrito por rodar a suíte (repo que o versiona): não é o modelo mexendo em teste, e nunca entra no commit
                 git(wt, "checkout", ref, "--", path, check=False)
                 undone.append(path)
         return undone

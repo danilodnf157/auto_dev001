@@ -1,4 +1,4 @@
-"""O QUE A TELA LÊ: linha do tempo, estado, tarefa, transcrição, diagnóstico e caixas-pretas. Só leitura do disco do projeto."""
+"""O QUE A TELA LÊ: linha do tempo, estado, tarefa, transcrição, diagnóstico, caixas-pretas e o mapa do fluxo de tokens. Só leitura do disco do projeto."""
 from __future__ import annotations
 
 import json
@@ -9,11 +9,11 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List
 
-from autodev.core.project import home, Project
+from autodev.core.project import home, Project, ProjectError
 from autodev.core.store import Store
 from autodev.engines import runopts
 from autodev.knowledge import diagnose, learning, memory
-from autodev.workflow import blackbox, planner, priority, requirements, suggestions
+from autodev.workflow import blackbox, flowmap, planner, priority, requirements, suggestions
 from autodev.app import common
 
 
@@ -117,3 +117,14 @@ class Views:
         p = self.project(name)
         return [{"file": f.name, "kb": f.stat().st_size // 1024, "when": time.strftime("%d/%m %H:%M:%S", time.localtime(f.stat().st_mtime))}
                 for f in sorted(blackbox.dir_for(p).glob(f"{p.name}-*.zip"), reverse=True)]
+
+    # ---------- mapa do fluxo de tokens (todos os projetos) ----------
+    def flow(self, dias: float = 0, agora: float = 0) -> Dict[str, Any]:
+        dirs = {}
+        for name, d in self.projects().items():
+            try:
+                dirs[name] = Project(d).state_dir
+            except ProjectError:
+                pass
+        since = (agora or time.time()) - dias * 86400 if dias > 0 else None
+        return flowmap.overview(dirs, since)
